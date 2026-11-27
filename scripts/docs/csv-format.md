@@ -1,6 +1,6 @@
 # CSV input guide
 
-Copy the headers from `inputs/csv_templates/`, fill them, and save under `inputs/raw/` with the same filename, or use the dashboard import. UTF-8 comma-separated CSV with decimal points. Each filename is one table, and multiple runs share each table via `run_id`. The experiment's eventual export may need a small column-mapping conversion to this documented format.
+Copy the headers from `data/templates/`, fill them, and save under `data/raw/3d/` with the same filename, or use the dashboard import. UTF-8 comma-separated CSV with decimal points. Each filename is one table, and multiple runs share each table via `run_id`. The experiment's eventual export may need a small column-mapping conversion to this documented format.
 
 | Filename | One row represents | Required fields |
 | --- | --- | --- |
@@ -14,6 +14,6 @@ Copy the headers from `inputs/csv_templates/`, fill them, and save under `inputs
 
 All listed headers are required. `ps_measured_pa` may be blank if unavailable. Observation locations may be blank if unobserved; do not use zero for missing observations. `cdi` may be blank for a 2D solver; numerical Cp and polar Reynolds numbers are mandatory positive values. All other numerical measurements must be finite. A missing optional file leaves that stage pending. Header-only templates contain no measurements.
 
-For each raw pressure channel establish its original units, gauge reference and calibration before mapping it to Pa. Store the original acquisition CSV under `inputs/acquisition/` if you transform it, and keep the transformation documented. Never overwrite original course documents or acquisition data with processed values.
+For each raw pressure channel establish its original units, gauge reference and calibration before mapping it to Pa. Store the original acquisition CSV under `data/raw/acquisition/` if you transform it, and keep the transformation documented. Never overwrite original course documents or acquisition data with processed values.
 
-Read `calculations.md` before filling surface geometry, tare, reference area or numerical moments. The geometry is entered in `config/project.json` or the dashboard. There are no assumed chord, span or area values in the real workspace.
+Read `calculations.md` before filling surface geometry, tare, reference area or numerical moments. The geometry is entered in `scripts/config/project.json` or the dashboard. There are no assumed chord, span or area values in the real workspace.

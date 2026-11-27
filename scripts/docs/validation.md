@@ -10,4 +10,4 @@ Verified on 10 November 2026.
 
 Still to establish experimentally: model dimensions and area convention, channel mappings and pressure references, tare/support corrections, instrumentation uncertainty, linear-fit interval, numerical solver settings, observations and the exact tunnel-correction equation. The latter is gated pending verification of the supplied lecture slide's dimensional/grouping ambiguity.
 
-This record describes checks on the originating workspace. The shared copy contains a blank personal-details template and excludes course documents, real measurements, and generated outputs. Regenerate synthetic outputs with `python run.py demo`.
+This record describes checks on the originating workspace. The shared copy contains a blank personal-details template and excludes course documents, real measurements, and generated outputs. Regenerate synthetic outputs with `python scripts/run.py demo`.

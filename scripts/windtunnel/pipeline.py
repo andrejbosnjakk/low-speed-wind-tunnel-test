@@ -98,11 +98,11 @@ def curve(frame, x, ys, xlabel, ylabel, name, out):
 
 def analyze(root, raw=None, output=None):
     root=Path(root)
-    cfg=json.loads((root/'config/project.json').read_text(encoding='utf-8'))
+    cfg=json.loads((root/'scripts/config/project.json').read_text(encoding='utf-8'))
     if cfg['geometry']['moment_reference_x_c']!=0.25:
         raise ValueError('This project requires moments about c/4')
-    raw=Path(raw or root/'inputs/raw')
-    output=Path(output or root/'outputs/analysis')
+    raw=Path(raw or root/'data/raw/3d')
+    output=Path(output or root/'data/processed/analysis')
     # Build in a staging directory; replace only this generated destination on success.
     stage=output.parent/(output.name+'.building')
     if stage.exists(): shutil.rmtree(stage)
@@ -241,7 +241,7 @@ def analyze(root, raw=None, output=None):
                 curve(corrected,'alpha_deg',['cl','cl_corrected'],'alpha [deg]','$C_L$ [-]','raw_corrected_lift',stage)
                 curve(corrected,'alpha_deg',['cd','cd_corrected'],'alpha [deg]','$C_D$ [-]','raw_corrected_drag',stage)
                 curve(corrected,'alpha_deg',['epsilon_solid','epsilon_wake','sigma'],'alpha [deg]','Correction [-]','correction_contributions',stage)
-        else: status['warnings'].append('Tunnel corrections pending: verify slide 16 formula and enter sigma in config/project.json')
+        else: status['warnings'].append('Tunnel corrections pending: verify slide 16 formula and enter sigma in scripts/config/project.json')
     if len(wake):
         table(wake,'wake_drag',stage)
         curve(wake,'alpha_deg',['cd_wake','cd_momentum','cd_static'],'alpha [deg]','$C_D$ [-]','wake_drag_contributions',stage)
@@ -338,7 +338,7 @@ def analyze(root, raw=None, output=None):
         'observations':bool(len(obs))}
     status['state']='processed' if len(runs) else 'waiting'
     status['files']=[str(p.relative_to(stage)).replace('\\','/') for p in stage.rglob('*') if p.is_file()]
-    manifest={'config':cfg,'inputs':{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in raw.glob('*.csv')},
+    manifest={'scripts/config':cfg,'inputs':{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in raw.glob('*.csv')},
               'generated_at':status['generated_at'],'numpy_version':np.__version__,'pandas_version':pd.__version__}
     (stage/'manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf-8')
     (stage/'status.json').write_text(json.dumps(status,indent=2),encoding='utf-8')

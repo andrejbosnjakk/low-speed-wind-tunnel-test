@@ -10,14 +10,14 @@ from .pipeline import SCHEMAS, analyze
 def make_demo(root, output):
     root, output=Path(root),Path(output)
     workspace=output/'synthetic_workspace'
-    raw=workspace/'inputs/raw'; raw.mkdir(parents=True,exist_ok=True)
-    (workspace/'config').mkdir(exist_ok=True)
-    cfg=json.loads((root/'config/project.json').read_text(encoding='utf-8'))
+    raw=workspace/'data/raw/3d'; raw.mkdir(parents=True,exist_ok=True)
+    (workspace/'scripts/config').mkdir(parents=True,exist_ok=True)
+    cfg=json.loads((root/'scripts/config/project.json').read_text(encoding='utf-8'))
     cfg['synthetic']=True
     cfg['geometry'].update(chord_m=.1,span_m=.4,area_m2=.04)
     cfg['linear_fit_alpha_deg']=[-4,8]
     cfg['corrections'].update(verified=True,sigma=.005,notes='SYNTHETIC TEST ONLY; assumed coefficients')
-    (workspace/'config/project.json').write_text(json.dumps(cfg),encoding='utf-8')
+    (workspace/'scripts/config/project.json').write_text(json.dumps(cfg),encoding='utf-8')
     rows={key:[] for key in SCHEMAS}
     for model in ('2d','3d'):
         for alpha in (-4,0,4,8,12,16):

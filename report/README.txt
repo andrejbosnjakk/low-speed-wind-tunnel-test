@@ -13,5 +13,5 @@ The Word-style member row includes the full name and initials.
 This is a new LaTeX equivalent, not an official TU Delft template.
 
 When you later choose to insert verified outputs, figures are available in
-../outputs/analysis/figures/ and table fragments in ../outputs/analysis/tables/.
-Never insert the synthetic examples from outputs/demo into the actual report.
+../data/processed/analysis/figures/ and table fragments in ../data/processed/analysis/tables/.
+Never insert the synthetic examples from data/processed/demo into the actual report.

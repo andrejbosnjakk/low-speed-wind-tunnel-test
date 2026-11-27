@@ -14,14 +14,14 @@ def main():
         serve(args.root,args.port)
     elif args.command=='templates':
         from .pipeline import SCHEMAS
-        folder=args.root/'inputs/csv_templates'; folder.mkdir(exist_ok=True)
+        folder=args.root/'data/templates'; folder.mkdir(parents=True,exist_ok=True)
         for name,columns in SCHEMAS.items():
             (folder/f'{name}.csv').write_text(','.join(columns)+'\n',encoding='utf-8')
         print(f'CSV headers ready in {folder}')
     else:
         if args.command=='demo':
             from .demo import make_demo
-            result=make_demo(args.root,args.root/'outputs/demo')
+            result=make_demo(args.root,args.root/'data/processed/demo')
         else:
             from .pipeline import analyze
             result=analyze(args.root)

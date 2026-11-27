@@ -10,7 +10,7 @@ from .pipeline import analyze, SCHEMAS
 
 def serve(root,port=8765):
     root=Path(root).resolve(); lock=threading.Lock()
-    statefile=root/'config/progress.json'
+    statefile=root/'scripts/config/progress.json'
     class Handler(BaseHTTPRequestHandler):
         def reply(self,value,status=200):
             body=json.dumps(value,allow_nan=False).encode()
@@ -20,27 +20,27 @@ def serve(root,port=8765):
         def do_GET(self):
             path=unquote(urlparse(self.path).path)
             if path=='/api/state':
-                cfg=json.loads((root/'config/project.json').read_text(encoding='utf-8'))
-                statuspath=root/'outputs/analysis/status.json'
+                cfg=json.loads((root/'scripts/config/project.json').read_text(encoding='utf-8'))
+                statuspath=root/'data/processed/analysis/status.json'
                 status=json.loads(statuspath.read_text()) if statuspath.exists() else {'state':'waiting','steps':{},'run_count':0,'warnings':[],'files':[]}
-                manifestpath=root/'outputs/analysis/manifest.json'
+                manifestpath=root/'data/processed/analysis/manifest.json'
                 if manifestpath.exists():
                     import hashlib
                     manifest=json.loads(manifestpath.read_text(encoding='utf-8'))
-                    current={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (root/'inputs/raw').glob('*.csv')}
-                    status['stale']=manifest.get('config')!=cfg or manifest.get('inputs')!=current
+                    current={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (root/'data/raw/3d').glob('*.csv')}
+                    status['stale']=manifest.get('scripts/config')!=cfg or manifest.get('inputs')!=current
                     if status['stale']:
                         status['warnings'].insert(0,'Inputs or setup changed since the last successful analysis. Rerun analysis; displayed outputs are outdated.')
                 progress=json.loads(statefile.read_text()) if statefile.exists() else {}
-                return self.reply({'config':cfg,'analysis':status,'progress':progress,
-                    'csv':{name: (root/'inputs/raw'/f'{name}.csv').exists() for name in SCHEMAS}})
+                return self.reply({'scripts/config':cfg,'analysis':status,'progress':progress,
+                    'csv':{name: (root/'data/raw/3d'/f'{name}.csv').exists() for name in SCHEMAS}})
             if path=='/': target=Path(__file__).parent/'web/index.html'
             elif path.startswith('/outputs/'):
-                target=(root/path.lstrip('/')).resolve()
-                if not target.is_relative_to(root/'outputs'): return self.reply({'error':'Not found'},404)
+                target=(root/'data/processed'/path.removeprefix('/outputs/')).resolve()
+                if not any(target.is_relative_to(root/'data/processed'/name) for name in ('analysis','demo')): return self.reply({'error':'Not found'},404)
             elif path.startswith('/templates/'):
-                target=(root/'inputs/csv_templates'/Path(path).name).resolve()
-                if not target.is_relative_to(root/'inputs/csv_templates'):
+                target=(root/'data/templates'/Path(path).name).resolve()
+                if not target.is_relative_to(root/'data/templates'):
                     return self.reply({'error':'Not found'},404)
             else: return self.reply({'error':'Not found'},404)
             if not target.is_file(): return self.reply({'error':'Not found'},404)
@@ -72,7 +72,7 @@ def serve(root,port=8765):
                         statefile.write_text(json.dumps(state,indent=2),encoding='utf-8')
                         return self.reply({'ok':True})
                     if self.path=='/api/config':
-                        cfg=json.loads((root/'config/project.json').read_text(encoding='utf-8'))
+                        cfg=json.loads((root/'scripts/config/project.json').read_text(encoding='utf-8'))
                         for key in ('chord_m','span_m','area_m2'):
                             v=value.get(key)
                             if v is not None:
@@ -85,7 +85,7 @@ def serve(root,port=8765):
                                 raise ValueError('Invalid angle interval')
                             interval=list(map(float,interval))
                         cfg['linear_fit_alpha_deg']=interval
-                        (root/'config/project.json').write_text(json.dumps(cfg,indent=2),encoding='utf-8')
+                        (root/'scripts/config/project.json').write_text(json.dumps(cfg,indent=2),encoding='utf-8')
                         return self.reply({'ok':True})
                     if self.path=='/api/upload':
                         name=value.get('name')
@@ -94,10 +94,10 @@ def serve(root,port=8765):
                         content=value['content'].lstrip('\ufeff')
                         reader=csv.reader(io.StringIO(content)); header=next(reader,[])
                         if not set(SCHEMAS[name])<=set(header): raise ValueError('CSV headers do not match the selected template')
-                        dest=root/'inputs/raw'/f'{name}.csv'
+                        dest=root/'data/raw/3d'/f'{name}.csv'
                         if dest.exists():
                             from datetime import datetime
-                            archive=root/'inputs/upload_history'; archive.mkdir(exist_ok=True)
+                            archive=root/'data/raw/upload_history'; archive.mkdir(parents=True,exist_ok=True)
                             import shutil
                             shutil.copy2(dest,archive/f'{name}_{datetime.now():%Y%m%d_%H%M%S_%f}.csv')
                         dest.write_text(content,encoding='utf-8')

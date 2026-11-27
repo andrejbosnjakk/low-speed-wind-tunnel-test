@@ -19,7 +19,7 @@ Report due **3 weeks after the test date**, one report per group, max 40 pages b
 | P2 | XFLR5 **LLT** (viscous, nonlinear): rectangular wing c = 0.16, b = 0.834, Type 1 polar at tunnel speed, α −4…18° | `xflr5/` CSV exports + span loading |
 | P3 | XFLR5 **VLM2 + 3D panel** (inviscid), same wing: CL_α, CDi, efficiency factor | `xflr5/` CSV exports |
 | P4 | **AVL** cross-check with `avl/sd6060_wing.avl`, α −4…14° (`ft`, `fs` outputs) | `avl/output/` |
-| P5 | Processing: `scripts/process_3d.py` (balance → CL, CD, CM), `compare_3d.py` (plots), τ and induced drag | `scripts/`, `data/processed/`, `figures/` |
+| P5 | Processing: `scripts/run.py analyze` (balance coefficients, comparisons, τ and induced drag) | `scripts/`, `data/processed/analysis/` |
 | P6 | Writes §2.6 + 3D parts of §2.2/2.3; **logs** p_atm, T, ΔP_b, stethoscope transition, tuft photos during the run | `data/raw/3d/ambient_log.csv`, `report/` |
 
 Fill in names in `CONTRIBUTIONS.md` (it has to go in the report appendix).
@@ -54,4 +54,4 @@ ft         (total forces -> copy into output/)
 
 ## Processing the experiment
 
-The [Python analysis workspace](analysis/README.md) includes setup instructions, CSV templates, and a dashboard for the balance data and solver comparisons.
+The [Python analysis workspace](scripts/README.md) includes setup instructions and a dashboard for the balance data and solver comparisons. Input templates are in [`data/templates/`](data/templates/). Use the same [`SD6060 coordinates`](airfoil/sd6060.dat) for XFLR5 and the existing [AVL model](avl/sd6060_wing.avl).
