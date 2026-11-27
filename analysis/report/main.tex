@@ -1,0 +1,105 @@
+\documentclass[11pt,a4paper]{report}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=25mm]{geometry}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{amsmath,amssymb}
+\usepackage{siunitx}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+\graphicspath{{../outputs/analysis/figures/}}
+\input{personal-details}
+\begin{document}
+\begin{titlepage}
+\centering
+{\Large Delft University of Technology\par}
+\vspace{4mm}
+{\large Faculty of Aerospace Engineering\par}
+\vspace{30mm}
+{\Huge Wind tunnel test\par}
+\vspace{5mm}
+{\Large AE2130-II\par}
+\vspace{3mm}
+{\large 2026--2027\par}
+\vspace{22mm}
+\begin{tabular}{@{}ll@{}}
+Test date: & \TestDate \\
+Date of delivery: & \DeliveryDate \\
+Group: & \GroupNumber \\
+Assistant / supervisor: & \SupervisorName
+\end{tabular}
+\vspace{18mm}
+
+\small
+\begin{tabular}{@{}p{46mm}lp{58mm}@{}}
+\toprule
+Name & Student number & Email address \\
+\midrule
+\StudentName & \StudentNumber & \StudentEmail \\
+\bottomrule
+\end{tabular}
+\vfill
+\begin{tabular}{@{}ll@{}}
+Approved: & \rule{45mm}{0.4pt} \\
+By: & \rule{45mm}{0.4pt}
+\end{tabular}
+\end{titlepage}
+\pagenumbering{roman}
+\chapter*{Summary}
+\addcontentsline{toc}{chapter}{Summary}
+\input{sections/summary}
+\tableofcontents
+\chapter*{Nomenclature}
+\addcontentsline{toc}{chapter}{Nomenclature}
+\input{sections/nomenclature}
+\clearpage
+\pagenumbering{arabic}
+% Body must not exceed 40 pages; see course report instructions, page 1.
+\chapter{Introduction}
+\input{sections/introduction}
+\chapter{Methodology}
+\section{Wind tunnel}
+\section{2D and 3D models}
+\section{Measurement techniques}
+\subsection{Pressure taps}
+\subsection{Wake rake}
+\subsection{Force balance}
+\subsection{Stethoscope}
+\subsection{Tufts}
+\section{Reference wind tunnel speed}
+\section{Wind tunnel corrections}
+\subsection{Model blockage}
+\subsection{Wake blockage}
+\subsection{Lift interference}
+\section{Numerical methods}
+\subsection{XFOIL}
+\subsection{XFLR5 or AVL}
+\input{sections/methodology}
+\chapter{Experimental results}
+\section{Ambient conditions and reference speed}
+\section{2D airfoil}
+\subsection{Flow near the aerofoil surface}
+\subsection{Wake flow analysis}
+\subsection{Aerodynamic forces}
+\subsection{Wind tunnel corrections}
+\section{3D wing}
+\input{sections/experimental-results}
+\chapter{Numerical results}
+\section{2D aerofoil}
+\section{3D finite wing}
+\input{sections/numerical-results}
+\chapter{Discussion}
+\section{Flow regimes}
+\section{Effect of viscosity}
+\input{sections/discussion}
+\chapter{Conclusions}
+\input{sections/conclusions}
+\chapter*{References}
+\addcontentsline{toc}{chapter}{References}
+\input{sections/references}
+\appendix
+\input{sections/appendix}
+\end{document}

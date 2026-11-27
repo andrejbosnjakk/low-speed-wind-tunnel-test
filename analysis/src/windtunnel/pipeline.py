@@ -1,0 +1,347 @@
+"""Validated CSV ingestion and reproducible figure/table exports."""
+from pathlib import Path
+from datetime import datetime, timezone
+import hashlib
+import json
+import shutil
+import traceback
+
+import numpy as np
+import pandas as pd
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+from .physics import reference, surface_forces, wake_drag, correction, fit_lift, efficiency
+
+SCHEMAS = {
+    'runs': ['run_id','model','alpha_deg','temperature_c','p_atm_pa','delta_pb_pa','pt_inf_pa','ps_measured_pa','sweep'],
+    'surface': ['run_id','surface','x_c','z_c','p_pa'],
+    'wake': ['run_id','y_m','pt_pa','ps_pa'],
+    'balance': ['run_id','lift_n','drag_n','moment_nm','tare_lift_n','tare_drag_n','tare_moment_nm'],
+    'observations': ['run_id','surface','transition_x_c','separation_x_c','method','notes'],
+    'numerical_polar': ['solver','model','regime','reynolds','alpha_deg','cl','cd','cm_c4','cdi'],
+    'numerical_cp': ['solver','regime','reynolds','alpha_deg','surface','x_c','cp'],
+}
+TEXT = {'run_id','model','surface','solver','regime','sweep','method','notes'}
+
+
+def load_csv(raw, name):
+    path = raw/f'{name}.csv'
+    if not path.exists():
+        return pd.DataFrame(columns=SCHEMAS[name])
+    frame = pd.read_csv(path, dtype={k:'str' for k in SCHEMAS[name] if k in TEXT})
+    missing = set(SCHEMAS[name])-set(frame.columns)
+    if missing:
+        raise ValueError(f'{path.name}: missing columns {sorted(missing)}')
+    for col in set(SCHEMAS[name])-TEXT:
+        frame[col] = pd.to_numeric(frame[col], errors='raise')
+        optional = (name in ('numerical_polar','numerical_cp','observations') or col=='ps_measured_pa')
+        if not optional and not np.isfinite(frame[col]).all():
+            raise ValueError(f'{path.name}: {col} must contain finite numbers')
+        if np.isinf(frame[col]).any():
+            raise ValueError(f'{path.name}: {col} contains infinity')
+    for col in (set(frame.columns)&TEXT)-{'notes'}:
+        if frame[col].isna().any() or (frame[col].str.strip()=='').any():
+            raise ValueError(f'{path.name}: blank {col}')
+    return frame
+
+
+def tex_escape(value):
+    mapping = {'\\':r'\textbackslash{}','_':r'\_','%':r'\%','&':r'\&','#':r'\#','$':r'\$',
+               '{':r'\{','}':r'\}','~':r'\textasciitilde{}','^':r'\textasciicircum{}'}
+    return ''.join(mapping.get(c,c) for c in str(value))
+
+
+def table(frame, name, out):
+    frame.to_csv(out/'tables'/f'{name}.csv', index=False)
+    # Split wide tables into groups so each fragment remains usable in a report.
+    columns = list(frame.columns)
+    chunks = [columns[i:i+6] for i in range(0,len(columns),6)]
+    lines = []
+    for chunk in chunks:
+        lines += [r'\begin{tabular}{'+'l'*len(chunk)+'}',r'\toprule',
+                  ' & '.join(map(tex_escape, chunk))+r' \\',r'\midrule']
+        for row in frame[chunk].itertuples(index=False, name=None):
+            vals = [f'{v:.6g}' if isinstance(v,(float,np.floating)) and np.isfinite(v)
+                    else ('--' if pd.isna(v) else str(v)) for v in row]
+            lines.append(' & '.join(map(tex_escape,vals))+r' \\')
+        lines += [r'\bottomrule',r'\end{tabular}', '']
+    (out/'tables'/f'{name}.tex').write_text('\n'.join(lines),encoding='utf-8')
+
+
+def save_plot(fig, name, out):
+    if (out/'SYNTHETIC_ONLY.txt').exists():
+        fig.text(.99,.005,'SYNTHETIC DATA - SOFTWARE TEST ONLY',ha='right',va='bottom',fontsize=7,color='#9b5824')
+    fig.tight_layout()
+    for ext in ('png','pdf','svg'):
+        fig.savefig(out/'figures'/f'{name}.{ext}', dpi=180, bbox_inches='tight')
+    plt.close(fig)
+
+
+def curve(frame, x, ys, xlabel, ylabel, name, out):
+    fig, ax = plt.subplots(figsize=(6.4,4.2))
+    grouping = [c for c in ('model','method','sweep') if c in frame.columns]
+    groups = frame.groupby(grouping, dropna=False) if grouping else [('data', frame)]
+    markers=['o','s','^','v','D','x','+']
+    for gi,(label,g) in enumerate(groups):
+        g=g.sort_values(x)
+        for y in ys:
+            if y in g and g[y].notna().any():
+                display=' / '.join(label) if isinstance(label,tuple) else str(label)
+                ax.plot(g[x],g[y], marker=markers[gi%len(markers)],linestyle='-', markersize=3,
+                        label=f'{display}: {y}')
+    ax.set(xlabel=xlabel.replace('alpha [deg]',r'$\alpha$ [deg]'),ylabel=ylabel)
+    ax.grid(alpha=.25)
+    ax.legend(fontsize=7)
+    save_plot(fig,name,out)
+
+
+def analyze(root, raw=None, output=None):
+    root=Path(root)
+    cfg=json.loads((root/'config/project.json').read_text(encoding='utf-8'))
+    if cfg['geometry']['moment_reference_x_c']!=0.25:
+        raise ValueError('This project requires moments about c/4')
+    raw=Path(raw or root/'inputs/raw')
+    output=Path(output or root/'outputs/analysis')
+    # Build in a staging directory; replace only this generated destination on success.
+    stage=output.parent/(output.name+'.building')
+    if stage.exists(): shutil.rmtree(stage)
+    for folder in ('tables','figures'): (stage/folder).mkdir(parents=True,exist_ok=True)
+    if cfg.get('synthetic'):
+        (stage/'SYNTHETIC_ONLY.txt').write_text('Synthetic software-test data. Not experimental evidence.\n')
+    status={'generated_at':datetime.now(timezone.utc).isoformat(),'state':'waiting',
+            'warnings':[], 'steps':{}, 'raw_directory':str(raw.resolve()), 'run_count':0}
+    data={n:load_csv(raw,n) for n in SCHEMAS}
+    runs=data['runs']
+    if runs.run_id.duplicated().any(): raise ValueError('runs.csv: run_id must be unique')
+    if not set(runs.model)<= {'2d','3d'}: raise ValueError('model must be 2d or 3d')
+    for name in ('surface','wake','balance','observations'):
+        orphan=set(data[name].run_id)-set(runs.run_id)
+        if orphan: raise ValueError(f'{name}.csv: unknown run_id {sorted(orphan)}')
+    if data['balance'].run_id.duplicated().any(): raise ValueError('balance.csv: one row per run')
+    for name in ('surface','observations','numerical_cp'):
+        if not set(data[name].surface)<= {'upper','lower'}:
+            raise ValueError(f'{name}: surface must be upper or lower')
+    for name in ('surface','observations','numerical_cp'):
+        for col in ('x_c','transition_x_c','separation_x_c'):
+            if col in data[name] and not data[name][col].dropna().between(0,1).all():
+                raise ValueError(f'{name}: {col} must be within [0,1]')
+    nc=data['numerical_cp']
+    if len(nc) and (nc[['reynolds','alpha_deg','x_c','cp']].isna().any().any() or (nc.reynolds<=0).any()):
+        raise ValueError('Numerical Cp requires positive Reynolds number and finite alpha, x/c, Cp')
+    status['run_count']=len(runs)
+    chord=cfg['geometry']['chord_m']
+    refs=[]; forces=[]; wakes=[]; cps=[]; corrections=[]
+    if len(runs) and (chord is None or chord<=0):
+        raise ValueError('Set measured geometry.chord_m before analysis')
+    for run in runs.itertuples(index=False):
+        ref=reference(run.temperature_c,run.p_atm_pa,run.delta_pb_pa,run.pt_inf_pa,chord,
+                      cfg['calibration']['q_coefficients_ascending'])
+        ref['static_difference_pa']=run.ps_measured_pa-ref['p_inf_pa']
+        unc=cfg['reference_standard_uncertainty']
+        if all(v is not None for v in unc.values()):
+            if any(v<0 for v in unc.values()): raise ValueError('Standard uncertainties must be nonnegative')
+            coeff=cfg['calibration']['q_coefficients_ascending']
+            dq=np.polynomial.polynomial.polyval(run.delta_pb_pa,
+                         np.polynomial.polynomial.polyder(coeff))
+            urho=ref['rho_kg_m3']*np.hypot(unc['p_atm_pa']/run.p_atm_pa,
+                                                    unc['temperature_c']/ref['temperature_k'])
+            uq=abs(dq)*unc['delta_pb_pa']
+            urel=0.5*np.hypot(uq/ref['q_pa'],urho/ref['rho_kg_m3'])
+            ref.update(u_rho_kg_m3=urho,u_q_pa=uq,u_velocity_m_s=ref['u_inf_m_s']*urel)
+        base={'run_id':run.run_id,'model':run.model,'alpha_deg':run.alpha_deg,'sweep':run.sweep}
+        refs.append({**base,**ref})
+        s=data['surface'][data['surface'].run_id==run.run_id]
+        w=data['wake'][data['wake'].run_id==run.run_id]
+        b=data['balance'][data['balance'].run_id==run.run_id]
+        if len(s):
+            if run.model!='2d': raise ValueError('Surface integration is 2D; use balance for 3D wing')
+            vals=surface_forces(s,ref['p_inf_pa'],ref['q_pa'],run.alpha_deg,
+                                cfg['geometry']['moment_reference_x_c'])
+            forces.append({**base,'method':'surface',**vals,
+                           'lift_n_per_m':vals['cl']*ref['q_pa']*chord,
+                           'drag_n_per_m':vals['cd']*ref['q_pa']*chord,
+                           'moment_nm_per_m':vals['cm_c4']*ref['q_pa']*chord**2})
+            cp=s.copy(); cp['cp']=(cp.p_pa-ref['p_inf_pa'])/ref['q_pa']; cp['alpha_deg']=run.alpha_deg
+            cps.append(cp)
+            fig,ax=plt.subplots(figsize=(6.4,4.2))
+            for side,g in cp.groupby('surface'):
+                g=g.sort_values('x_c'); ax.plot(g.x_c,g.cp,'o-',label=side)
+            # Match numerical pressures by alpha AND Reynolds number (within 5%).
+            nc=data['numerical_cp']
+            nc=nc[(abs(nc.alpha_deg-run.alpha_deg)<1e-5)&
+                  (abs(nc.reynolds/ref['reynolds']-1)<=.05)]
+            for label,g in nc.groupby(['solver','regime','surface']):
+                g=g.sort_values('x_c'); ax.plot(g.x_c,g.cp,'--',label=str(label))
+            ax.set(xlabel='x/c [-]',ylabel='$C_p$ [-]',title=f'{run.run_id}: alpha = {run.alpha_deg:g} deg')
+            ax.invert_yaxis(); ax.legend(fontsize=7); ax.grid(alpha=.25)
+            save_plot(fig,f'cp_{len(refs):03}',stage)
+        if len(w):
+            if run.model!='2d': raise ValueError('Wake momentum integration is per span for 2D runs')
+            vals,u=wake_drag(w,ref['rho_kg_m3'],ref['u_inf_m_s'],ref['p_inf_pa'],ref['q_pa'],chord)
+            wakes.append({**base,**vals})
+            wp=w.sort_values('y_m').copy(); wp['u_m_s']=u; wp['u_over_u_inf']=u/ref['u_inf_m_s']
+            table(wp,f'wake_profile_{len(refs):03}',stage)
+            fig,ax=plt.subplots(figsize=(6.4,4.2)); ax.plot(wp.u_over_u_inf,wp.y_m,'o-')
+            ax.set(xlabel=r'$U(y)/U_\infty$ [-]',ylabel='y [m]',title=f'{run.run_id}: wake')
+            ax.grid(alpha=.25); save_plot(fig,f'wake_{len(refs):03}',stage)
+            if abs(u[0]/ref['u_inf_m_s']-1)>.02 or abs(u[-1]/ref['u_inf_m_s']-1)>.02:
+                status['warnings'].append(f'{run.run_id}: wake edges differ from freestream by >2%; check rake coverage')
+        if len(b):
+            area=cfg['geometry']['area_m2']
+            if area is None or area<=0: raise ValueError('Set measured geometry.area_m2 for balance data')
+            row=b.iloc[0]; lift=row.lift_n-row.tare_lift_n; drag=row.drag_n-row.tare_drag_n
+            moment=row.moment_nm-row.tare_moment_nm
+            forces.append({**base,'method':'balance','cl':lift/(ref['q_pa']*area),
+                           'cd':drag/(ref['q_pa']*area),'cm_c4':moment/(ref['q_pa']*area*chord),
+                           'lift_n':lift,'drag_n':drag,'moment_nm':moment})
+    if refs:
+        rf=pd.DataFrame(refs); table(rf,'reference_conditions',stage)
+        curve(rf,'alpha_deg',['u_inf_m_s'],r'$\alpha$ [deg]',r'$U_\infty$ [m/s]','reference_speed',stage)
+        curve(rf,'alpha_deg',['reynolds'],r'$\alpha$ [deg]','Re [-]','reynolds_number',stage)
+        curve(rf,'alpha_deg',['static_difference_pa'],r'$\alpha$ [deg]',r'$p_{s,meas}-p_\infty$ [Pa]','static_pressure_check',stage)
+    if cps: table(pd.concat(cps),'pressure_coefficients',stage)
+    f=pd.DataFrame(forces); wake=pd.DataFrame(wakes)
+    if len(f):
+        # Combine independently measured Cn and wake Cd (manual Eq 2.5).
+        if len(wake):
+            combined=f[f.method=='surface'].merge(wake[['run_id','cd_wake']],on='run_id')
+            for _,row in combined.iterrows():
+                a=np.deg2rad(row.alpha_deg)
+                if abs(np.cos(a))<1e-6: raise ValueError('Cn/wake lift undefined at alpha=90 deg')
+                new=row.to_dict(); new.update(method='surface_wake',cd=row.cd_wake,
+                    cl=row.cn/np.cos(a)-row.cd_wake*np.tan(a))
+                # Pressure-only dimensional forces do not describe this combined estimate.
+                for key in ('lift_n_per_m','drag_n_per_m','moment_nm_per_m'): new.pop(key,None)
+                f=pd.concat([f,pd.DataFrame([new])],ignore_index=True)
+        table(f,'aerodynamic_coefficients',stage)
+        for y,label in [('cl','$C_L$ [-]'),('cd','$C_D$ [-]'),('cm_c4','$C_{m,c/4}$ [-]')]:
+            curve(f,'alpha_deg',[y],'alpha [deg]',label,y+'_alpha',stage)
+        curve(f,'cd',['cl'],'$C_D$ [-]','$C_L$ [-]','drag_polar',stage)
+        if 'x_cp_c' in f:
+            curve(f[f.method=='surface'],'alpha_deg',['x_cp_c'],'alpha [deg]','$x_{cp}/c$ [-]','centre_of_pressure',stage)
+        numeric=[c for c in ('cl','cd','cm_c4') if c in f]
+        repeat=f.groupby(['model','method','sweep','alpha_deg'])[numeric].agg(['mean','std','count'])
+        repeat.columns=['_'.join(c) for c in repeat.columns]; repeat=repeat.reset_index()
+        table(repeat,'repeat_statistics',stage)
+        if (repeat.cl_count>1).any():
+            fig,ax=plt.subplots(figsize=(6.4,4.2))
+            for label,g in repeat.groupby(['model','method','sweep']):
+                g=g.sort_values('alpha_deg')
+                ax.errorbar(g.alpha_deg,g.cl_mean,yerr=g.cl_std,fmt='o-',capsize=3,label=' / '.join(label))
+            ax.set(xlabel=r'$\alpha$ [deg]',ylabel=r'$C_L$ [-] (sample SD)')
+            ax.legend(fontsize=7); ax.grid(alpha=.25); save_plot(fig,'repeatability_lift',stage)
+        if cfg['corrections']['verified']:
+            for row in f[f.model=='2d'].to_dict('records'):
+                vals=correction(row['cl'],row['cd'],row['cm_c4'],chord,
+                                cfg['geometry']['tunnel_height_m'],cfg['corrections'])
+                corrections.append({**row,**vals})
+            if corrections:
+                corrected=pd.DataFrame(corrections); table(corrected,'tunnel_corrections',stage)
+                curve(corrected,'alpha_deg',['cl','cl_corrected'],'alpha [deg]','$C_L$ [-]','raw_corrected_lift',stage)
+                curve(corrected,'alpha_deg',['cd','cd_corrected'],'alpha [deg]','$C_D$ [-]','raw_corrected_drag',stage)
+                curve(corrected,'alpha_deg',['epsilon_solid','epsilon_wake','sigma'],'alpha [deg]','Correction [-]','correction_contributions',stage)
+        else: status['warnings'].append('Tunnel corrections pending: verify slide 16 formula and enter sigma in config/project.json')
+    if len(wake):
+        table(wake,'wake_drag',stage)
+        curve(wake,'alpha_deg',['cd_wake','cd_momentum','cd_static'],'alpha [deg]','$C_D$ [-]','wake_drag_contributions',stage)
+    fits=[]; eff=None
+    interval=cfg['linear_fit_alpha_deg']
+    if len(f) and interval is not None:
+        if len(interval)!=2 or interval[0]>=interval[1]: raise ValueError('Choose increasing linear fit alpha range')
+        for (model,method,sweep),g in f.groupby(['model','method','sweep']):
+            g=g[g.alpha_deg.between(*interval)]
+            if g.alpha_deg.nunique()>=3:
+                fit=fit_lift(g.alpha_deg,g.cl)
+                fits.append({'model':model,'method':method,'sweep':sweep,**fit})
+                fig,ax=plt.subplots(figsize=(6.4,4.2))
+                ax.plot(g.alpha_deg,g.cl,'o',label='Raw experiment')
+                xx=np.array(interval)
+                yy=fit['slope_per_rad']*np.deg2rad(xx-fit['zero_lift_alpha_deg'])
+                ax.plot(xx,yy,'--',label='Selected linear fit')
+                ax.set(xlabel=r'$\alpha$ [deg]',ylabel=r'$C_L$ [-]',title=f'{model} / {method} / {sweep}')
+                ax.legend(); ax.grid(alpha=.25); save_plot(fig,f'lift_fit_{len(fits):03}',stage)
+        if fits:
+            fitsdf=pd.DataFrame(fits); table(fitsdf,'lift_slopes',stage)
+            # Prefer Cn+wake 2D; fall back to pressure-only, explicitly labeled.
+            twod=fitsdf[fitsdf.model=='2d']; threed=fitsdf[(fitsdf.model=='3d')&(fitsdf.method=='balance')]
+            if len(twod) and len(threed):
+                span,area=cfg['geometry']['span_m'],cfg['geometry']['area_m2']
+                if span is None or area is None or min(span,area)<=0:
+                    raise ValueError('Set measured span and reference area for wing efficiency')
+                estimates=[]; induced=[]
+                for _,r3 in threed.iterrows():
+                    t=twod[twod.sweep==r3.sweep]
+                    preferred=t[t.method=='surface_wake']; t=preferred if len(preferred) else t[t.method=='surface']
+                    if not len(t): continue
+                    r2=t.iloc[0]; ar=span**2/area
+                    values=efficiency(r2.slope_per_rad,r3.slope_per_rad,ar)
+                    if values['tau']<0: status['warnings'].append('Negative fitted tau: inspect fit range and uncertainty')
+                    estimates.append({'sweep':r3.sweep,'aspect_ratio':ar,'method_2d':r2.method,**values})
+                    g=f[(f.model=='3d')&(f.method=='balance')&(f.sweep==r3.sweep)].copy()
+                    g['cdi_estimate']=(1+values['tau'])*g.cl**2/(np.pi*ar)
+                    g['cd_profile_estimate']=g.cd-g.cdi_estimate; induced.append(g)
+                if estimates:
+                    eff=estimates; table(pd.DataFrame(estimates),'wing_efficiency',stage)
+                    induced=pd.concat(induced); table(induced,'induced_drag',stage)
+                    curve(induced,'alpha_deg',['cd','cdi_estimate','cd_profile_estimate'],'alpha [deg]','$C_D$ [-]','induced_drag',stage)
+    elif len(f): status['warnings'].append('Choose a pre-stall linear_fit_alpha_deg interval to estimate slopes and tau')
+    numerical=data['numerical_polar']; comparisons=[]
+    if len(numerical):
+        if not set(numerical.model)<= {'2d','3d'}: raise ValueError('Numerical model must be 2d or 3d')
+        if numerical[['reynolds','alpha_deg','cl','cd','cm_c4']].isna().any().any():
+            raise ValueError('Numerical polar requires Reynolds number, alpha, Cl, Cd, Cm')
+        if (numerical.reynolds<=0).any(): raise ValueError('Numerical Reynolds number must be positive')
+        table(numerical,'numerical_polars',stage)
+        for (solver,model,regime,re),g in numerical.groupby(['solver','model','regime','reynolds']):
+            curves=f[f.model==model].copy() if len(f) else pd.DataFrame()
+            if len(curves):
+                rmap={r['run_id']:r['reynolds'] for r in refs}
+                curves=curves[curves.run_id.map(rmap).apply(lambda v:abs(v/re-1)<=.05)]
+            for y in ('cl','cd','cm_c4','cdi'):
+                if g[y].isna().all(): continue
+                fig,ax=plt.subplots(figsize=(6.4,4.2)); gg=g.sort_values('alpha_deg')
+                ax.plot(gg.alpha_deg,gg[y],'-',label=f'{solver} {regime}, Re={re:g}')
+                if len(curves) and y in curves:
+                    for method,t in curves.groupby('method'):
+                        ax.plot(t.alpha_deg,t[y],'o',label=method)
+                if y=='cdi' and eff:
+                    for estimate in eff:
+                        ax.plot(g.alpha_deg,(1+estimate['tau'])*g.cl**2/(np.pi*estimate['aspect_ratio']),
+                                '--',label=f"tau estimate, {estimate['sweep']}")
+                ax.set(xlabel='alpha [deg]',ylabel=f'{y} [-]',title=f'{model}: numerical comparison')
+                ax.legend(fontsize=7); ax.grid(alpha=.25)
+                save_plot(fig,f'numerical_{len(comparisons):03}_{y}',stage)
+            if len(curves):
+                if g.alpha_deg.duplicated().any(): raise ValueError('Duplicate numerical angles within solver/model/regime/Re')
+                for _,r in curves.iterrows():
+                    exact=g[abs(g.alpha_deg-r.alpha_deg)<1e-5]
+                    if len(exact):
+                        n=exact.iloc[0]; comparisons.append({'run_id':r.run_id,'solver':solver,'regime':regime,
+                            'method':r.method,**{f'delta_{y}':r[y]-n[y] for y in ('cl','cd','cm_c4')}})
+                # Ensure unique output filenames even when there are no matched angles.
+            comparisons.append({'solver':solver,'model':model,'regime':regime,'reynolds':re,'summary_only':True})
+        table(pd.DataFrame(comparisons),'numerical_differences',stage)
+    obs=data['observations']
+    if len(obs):
+        ob=obs.merge(runs[['run_id','alpha_deg','model','sweep']],on='run_id')
+        table(ob,'transition_separation',stage)
+        for (model,side),g in ob.groupby(['model','surface']):
+            curve(g,'alpha_deg',['transition_x_c','separation_x_c'],'alpha [deg]','x/c [-]',f'flow_locations_{model}_{side}',stage)
+    if not all(v is not None for v in cfg['reference_standard_uncertainty'].values()):
+        status['warnings'].append('Instrument uncertainties not supplied; only available repeat scatter is exported')
+    status['steps']={
+        'reference':bool(refs),'surface':bool(cps),'wake':bool(wakes),
+        'balance':bool(len(data['balance'])),'corrections':bool(corrections),
+        'lift_slopes':bool(fits),'efficiency':bool(eff),
+        'numerical_polar':bool(len(numerical)),'numerical_cp':bool(len(data['numerical_cp'])),
+        'observations':bool(len(obs))}
+    status['state']='processed' if len(runs) else 'waiting'
+    status['files']=[str(p.relative_to(stage)).replace('\\','/') for p in stage.rglob('*') if p.is_file()]
+    manifest={'config':cfg,'inputs':{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in raw.glob('*.csv')},
+              'generated_at':status['generated_at'],'numpy_version':np.__version__,'pandas_version':pd.__version__}
+    (stage/'manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf-8')
+    (stage/'status.json').write_text(json.dumps(status,indent=2),encoding='utf-8')
+    if output.exists(): shutil.rmtree(output)
+    stage.rename(output)
+    return status

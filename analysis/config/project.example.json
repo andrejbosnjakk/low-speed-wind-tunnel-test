@@ -1,0 +1,40 @@
+{
+  "experiment_date": "2026-11-27",
+  "student": {
+    "name": "",
+    "student_number": "",
+    "email": "",
+    "group": "",
+    "supervisor": ""
+  },
+  "geometry": {
+    "airfoil": "SD6060",
+    "chord_m": null,
+    "span_m": null,
+    "area_m2": null,
+    "tunnel_height_m": 0.6,
+    "moment_reference_x_c": 0.25
+  },
+  "calibration": {
+    "q_coefficients_ascending": [
+      0.211804,
+      1.928442,
+      0.0001879374
+    ]
+  },
+  "linear_fit_alpha_deg": null,
+  "reference_standard_uncertainty": {
+    "temperature_c": null,
+    "p_atm_pa": null,
+    "delta_pb_pa": null
+  },
+  "corrections": {
+    "verified": false,
+    "sigma": null,
+    "lambda": 0.264,
+    "wake_factor": 0.5,
+    "lift_sigma_factor": -1.0,
+    "drag_solid_factor": -1.0,
+    "notes": "Verify lecture slide 16 with supervisor: displayed sigma denominator has dimensional ambiguity, and grouping of blockage terms needs confirmation. Enter dimensionless sigma and confirm first-order formula before setting verified=true. Applied only to 2D data; 3D corrections require separate course guidance."
+  }
+}

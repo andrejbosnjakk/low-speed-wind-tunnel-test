@@ -51,3 +51,7 @@ a a 4      (set alpha = 4 deg)
 x          (execute)
 ft         (total forces -> copy into output/)
 ```
+
+## Processing the experiment
+
+The [Python analysis workspace](analysis/README.md) includes setup instructions, CSV templates, and a dashboard for the balance data and solver comparisons.

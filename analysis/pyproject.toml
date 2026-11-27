@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ae2130-wind-tunnel"
+version = "0.1.0"
+description = "CSV analysis and local progress dashboard for AE2130-II"
+requires-python = ">=3.11"
+dependencies = ["numpy>=2.0,<3", "pandas>=2.2,<4", "matplotlib>=3.9,<4"]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+windtunnel = ["web/*.html"]
+
+[tool.setuptools.package-data]
+windtunnel = ["web/*.html"]
