@@ -13,8 +13,17 @@ scripts/config/project.json
 data/processed/analysis*/
 data/processed/demo/
 data/raw/upload_history/
-data/raw/acquisition/
+data/raw/acquisition/**
+!data/raw/acquisition/2d/
+!data/raw/acquisition/3d/
+!data/raw/acquisition/2d/raw_2D_data.txt
+!data/raw/acquisition/3d/raw_3D_data.txt
 data/raw/3d/*.csv
 !data/raw/3d/ambient_log.csv
+!data/raw/3d/runs.csv
+!data/raw/3d/balance.csv
+!data/raw/3d/surface.csv
+!data/raw/3d/wake.csv
+!data/raw/3d/numerical_cp.csv
 !data/raw/3d/numerical_polar.csv
 /Measurment images/

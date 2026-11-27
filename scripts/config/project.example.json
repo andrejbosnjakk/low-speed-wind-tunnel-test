@@ -17,9 +17,9 @@
     "moment_reference_x_c": 0.25
   },
   "balance": {
-    "axes": null,
+    "axes": "wind",
     "moment_reference_x_c": null,
-    "notes": "axes: 'wind' (lift/drag in balance.csv lift_n/drag_n) or 'body' (normal/axial force in those columns). moment_reference_x_c: x/c from the LE of the balance moment axis (e.g. turntable centre); 0.25 if the export is already about c/4. Ask the supervisor / measure LE-to-turntable-centre distance. Half/full-wing load basis is geometry.balance_load_basis."
+    "notes": "Working assumption: Fy lift, Fx drag, as exported, with no additional tare or support correction. Fz unidentified."
   },
   "calibration": {
     "q_coefficients_ascending": [
@@ -28,7 +28,10 @@
       0.0001879374
     ]
   },
-  "linear_fit_alpha_deg": null,
+  "linear_fit_alpha_deg": [
+    -2,
+    6
+  ],
   "reference_standard_uncertainty": {
     "temperature_c": null,
     "p_atm_pa": null,
@@ -42,5 +45,14 @@
     "lift_sigma_factor": -1.0,
     "drag_solid_factor": -1.0,
     "notes": "Verify lecture slide 16 with supervisor: displayed sigma denominator has dimensional ambiguity, and grouping of blockage terms needs confirmation. Enter dimensionless sigma and confirm first-order formula before setting verified=true. Applied only to 2D data; 3D corrections require separate course guidance."
-  }
+  },
+  "experimental_notes": [
+    "3D balance uses the agreed wind-axis interpretation, with no additional tare or support correction. No verified pitching moment.",
+    "2D scanner pressures are on a common scanner datum. 3D reference total and static pressure were unavailable.",
+    "Wake drag integrates only the shared 43.5\u2013175.5 mm probe coverage. Inspect the edge checks before interpreting it.",
+    "The common pre-stall fit uses the increasing sweeps from -2 to 6 degrees.",
+    "The 4-degree XFLR5 Cp comparison uses Re 170,000 from the export header.",
+    "XFLR5 LLT coefficients converted from assumed rectangular reference area 0.133408 m\u00b2 to lab area 0.132292 m\u00b2. Wing symmetry and rectangular geometry verified in screenshot; polar reference-area override not shown.",
+    "LLT Reynolds number estimated as 167,801 from the recorded 16 m/s solver speed, chord, and mean measured wing-test air properties; LLT moment reference unverified and Cm excluded."
+  ]
 }
