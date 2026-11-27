@@ -19,18 +19,20 @@ The dimensions and reference areas come from the *AE2130-II Low-Speed Wind Tunne
 | Full-wing aspect ratio, AR | 5.2552 ≈ 5.26 | b²/S = 0.8338² / 0.132292. |
 | Quarter-chord reference | 0.040 m | c/4 aft of the leading edge. The AVL model uses this reference. Confirm the balance moment reference before comparing moments. |
 
-Use the mirrored full-wing geometry for the solver model and aspect ratio. Import the calibrated half-wing balance loads and their half-wing tare values directly. Python subtracts the tare, doubles the corrected 3D lift, drag and pitching moment, and normalizes them using the full-wing reference area. For an export already converted to full-wing loads, set `geometry.balance_load_basis` to `full_wing` in `scripts/config/project.json`.
+Use the mirrored full-wing geometry for the solver model and aspect ratio. Import the calibrated half-wing balance loads and their half-wing tare values directly. Python subtracts the tare, doubles the corrected 3D lift, drag and pitching moment, and normalizes them using the full-wing reference area. For an export already converted to full-wing loads, set `geometry.balance_load_basis` to `full_wing` in `scripts/config/project.json`. Also set the balance axes and moment reference point in the `balance` block of `scripts/config/project.json` (see `scripts/README.md`).
 
 ## Data conventions
 
 - Use air properties and Reynolds numbers calculated from each run's measurements for the numerical comparisons.
-- Export as CSV with header `alpha,CL,CD,CDi,CM`. File names: `<method>_<what>.csv`, e.g. `xflr5/llt_polar.csv`, `avl/output/avl_polar.csv`.
+- Keep raw solver exports in `xflr5/` and `avl/output/`, convert with `python scripts/run.py import-polar` (see below).
+- Moments about c/4: XFLR5 CoG / reference x = 0.04 m, AVL `Xref` = 0.04 (already set).
+- Run solvers at exactly the α values measured in the tunnel.
 - Raw tunnel files go **unmodified** into `data/raw/3d/`.
 - Plots follow Appendix C of the manual (axis labels with units, same symbols as nomenclature).
 
 ## Ask the supervisor
 - Tunnel speed / ΔP_b setting
-- Balance moment reference point (update `Xref` in the AVL file)
+- Balance moment reference point (x/c of the turntable centre) and whether forces are wind or body axes → `balance` block in `scripts/config/project.json`
 - Whether balance data is already corrected for the turntable
 
 ## Values calculated from the experiment
@@ -49,9 +51,16 @@ avl sd6060_wing
 oper
 a a 4      (set alpha = 4 deg)
 x          (execute)
-ft         (total forces -> copy into output/)
+ft         (total forces; save all FT dumps into one file, e.g. output/avl_ft.txt)
 ```
 
 ## Processing the experiment
 
 The [Python analysis workspace](scripts/README.md) includes setup instructions and a dashboard for the balance data and solver comparisons. Input templates are in [`data/templates/`](data/templates/). Use the same [`SD6060 coordinates`](airfoil/sd6060.dat) for XFLR5 and the existing [AVL model](avl/sd6060_wing.avl).
+
+## Converting solver output
+```
+python scripts/run.py import-polar --file xflr5/llt_polar.txt --solver XFLR5-LLT --model 3d --regime viscous --reynolds 2.3e5
+python scripts/run.py import-polar --file avl/output/avl_ft.txt --format avl --solver AVL --model 3d --regime inviscid --reynolds 2.3e5
+```
+Each call appends to `data/raw/3d/numerical_polar.csv`. Do not import the same file twice. See `DATA_PLAN.md` for what we collect and which figures come out.

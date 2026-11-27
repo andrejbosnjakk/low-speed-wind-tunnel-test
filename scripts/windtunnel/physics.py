@@ -105,3 +105,50 @@ def fit_lift(alpha_deg, cl):
 def efficiency(a0, a, aspect_ratio):
     tau = np.pi*aspect_ratio*(1/a-1/a0)-1
     return dict(tau=tau, delta=tau, e=1/(1+tau))
+
+
+def balance_coefficients(force_1, force_2, moment, alpha_deg, q, area, chord, axes, x_ref_c, xref=0.25):
+    """Convert tare-subtracted balance loads to wind-axis coefficients with Cm about xref.
+
+    axes='wind': force_1=lift (up, normal to U), force_2=drag (downstream).
+    axes='body': force_1=normal force (up, normal to chord), force_2=axial force (aft, along chord).
+    moment: nose-up about the balance reference point at x_ref_c (fraction of chord aft of LE,
+    on the chord line). Transfer: M_xref = M_ref + (xref - x_ref_c) c N; the axial force acts
+    along the chord line and adds no moment.
+    """
+    if axes not in ('wind','body'):
+        raise ValueError("balance.axes must be 'wind' or 'body'")
+    if x_ref_c is None or not np.isfinite(x_ref_c):
+        raise ValueError('Set balance.moment_reference_x_c (balance moment axis, x/c from LE)')
+    if q <= 0 or area <= 0 or chord <= 0:
+        raise ValueError('q, area and chord must be positive')
+    a = np.deg2rad(alpha_deg)
+    if axes == 'wind':
+        lift, drag = force_1, force_2
+        normal = lift*np.cos(a)+drag*np.sin(a)
+        axial = drag*np.cos(a)-lift*np.sin(a)
+    else:
+        normal, axial = force_1, force_2
+        lift = normal*np.cos(a)-axial*np.sin(a)
+        drag = normal*np.sin(a)+axial*np.cos(a)
+    m_xref = moment+(xref-x_ref_c)*chord*normal
+    qs = q*area
+    return dict(cl=lift/qs, cd=drag/qs, cn=normal/qs, ca=axial/qs, cm_c4=m_xref/(qs*chord),
+                lift_n=lift, drag_n=drag, moment_nm=m_xref)
+
+
+def finite_wing_slopes(a0, aspect_ratio):
+    """Reference 3D lift slopes from a 2D slope (per rad): elliptic lifting line and Helmbold."""
+    k = a0/(np.pi*aspect_ratio)
+    return dict(lifting_line=a0/(1+k), helmbold=a0/(np.sqrt(1+k**2)+k))
+
+
+def drag_polar_fit(cl, cd, aspect_ratio):
+    """Fit CD = CD0 + CL^2/(pi AR e) -> CD0, e (parabolic polar, linear range only)."""
+    x = np.asarray(cl)**2
+    if len(np.unique(x)) < 3:
+        raise ValueError('Drag polar fit needs at least three distinct CL values')
+    k, cd0 = np.polyfit(x, np.asarray(cd), 1)
+    if k <= 0:
+        raise ValueError('Drag polar slope must be positive')
+    return dict(cd0=cd0, e_polar=1/(np.pi*aspect_ratio*k), k=k)

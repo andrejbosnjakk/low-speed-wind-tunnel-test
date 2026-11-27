@@ -11,7 +11,8 @@ import pandas as pd
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
-from .physics import reference, surface_forces, wake_drag, correction, fit_lift, efficiency
+from .physics import (reference, surface_forces, wake_drag, correction, fit_lift, efficiency,
+                      balance_coefficients, finite_wing_slopes, drag_polar_fit)
 
 SCHEMAS = {
     'runs': ['run_id','model','alpha_deg','temperature_c','p_atm_pa','delta_pb_pa','pt_inf_pa','ps_measured_pa','sweep'],
@@ -195,12 +196,14 @@ def analyze(root, raw=None, output=None):
             if run.model=='3d' and load_basis not in ('half_wing','full_wing'):
                 raise ValueError('geometry.balance_load_basis must be half_wing or full_wing')
             scale=2 if run.model=='3d' and load_basis=='half_wing' else 1
-            lift=scale*(row.lift_n-row.tare_lift_n)
-            drag=scale*(row.drag_n-row.tare_drag_n)
-            moment=scale*(row.moment_nm-row.tare_moment_nm)
-            forces.append({**base,'method':'balance','cl':lift/(ref['q_pa']*area),
-                           'cd':drag/(ref['q_pa']*area),'cm_c4':moment/(ref['q_pa']*area*chord),
-                           'lift_n':lift,'drag_n':drag,'moment_nm':moment,'balance_load_scale':scale})
+            bcfg=cfg.get('balance',{})
+            # Tare is subtracted in the balance's own axes; the half->full scaling is linear,
+            # so it commutes with the axis conversion and moment transfer below.
+            vals=balance_coefficients(scale*(row.lift_n-row.tare_lift_n),scale*(row.drag_n-row.tare_drag_n),
+                                      scale*(row.moment_nm-row.tare_moment_nm),run.alpha_deg,ref['q_pa'],
+                                      area,chord,bcfg.get('axes'),bcfg.get('moment_reference_x_c'),
+                                      cfg['geometry']['moment_reference_x_c'])
+            forces.append({**base,'method':'balance',**vals,'balance_load_scale':scale})
     if refs:
         rf=pd.DataFrame(refs); table(rf,'reference_conditions',stage)
         curve(rf,'alpha_deg',['u_inf_m_s'],r'$\alpha$ [deg]',r'$U_\infty$ [m/s]','reference_speed',stage)
@@ -251,7 +254,7 @@ def analyze(root, raw=None, output=None):
     if len(wake):
         table(wake,'wake_drag',stage)
         curve(wake,'alpha_deg',['cd_wake','cd_momentum','cd_static'],'alpha [deg]','$C_D$ [-]','wake_drag_contributions',stage)
-    fits=[]; eff=None
+    fits=[]; eff=None; induced=None
     interval=cfg['linear_fit_alpha_deg']
     if len(f) and interval is not None:
         if len(interval)!=2 or interval[0]>=interval[1]: raise ValueError('Choose increasing linear fit alpha range')
@@ -292,6 +295,14 @@ def analyze(root, raw=None, output=None):
                     induced=pd.concat(induced); table(induced,'induced_drag',stage)
                     curve(induced,'alpha_deg',['cd','cdi_estimate','cd_profile_estimate'],'alpha [deg]','$C_D$ [-]','induced_drag',stage)
     elif len(f): status['warnings'].append('Choose a pre-stall linear_fit_alpha_deg interval to estimate slopes and tau')
+    aspect=wing_aspect_ratio(cfg,status)
+    polarfits=[]
+    if len(f) and interval is not None and aspect:
+        for sweep,g in f[(f.model=='3d')&(f.method=='balance')].groupby('sweep'):
+            g=g[g.alpha_deg.between(*interval)]
+            if g.cl.nunique()>=3:
+                polarfits.append({'sweep':sweep,'aspect_ratio':aspect,**drag_polar_fit(g.cl,g.cd,aspect)})
+        if polarfits: table(pd.DataFrame(polarfits),'drag_polar_fit',stage)
     numerical=data['numerical_polar']; comparisons=[]
     if len(numerical):
         if not set(numerical.model)<= {'2d','3d'}: raise ValueError('Numerical model must be 2d or 3d')
@@ -328,6 +339,7 @@ def analyze(root, raw=None, output=None):
                 # Ensure unique output filenames even when there are no matched angles.
             comparisons.append({'solver':solver,'model':model,'regime':regime,'reynolds':re,'summary_only':True})
         table(pd.DataFrame(comparisons),'numerical_differences',stage)
+    overlay_3d(f,data['numerical_polar'],fits,induced if eff else None,polarfits,aspect,interval,stage)
     obs=data['observations']
     if len(obs):
         ob=obs.merge(runs[['run_id','alpha_deg','model','sweep']],on='run_id')
@@ -351,3 +363,81 @@ def analyze(root, raw=None, output=None):
     if output.exists(): shutil.rmtree(output)
     stage.rename(output)
     return status
+
+
+def wing_aspect_ratio(cfg, status):
+    """Full (mirrored) wing aspect ratio from geometry.span_m and geometry.area_m2."""
+    span,area=cfg['geometry']['span_m'],cfg['geometry']['area_m2']
+    if span is None or area is None or min(span,area)<=0:
+        return None
+    ar=span**2/area
+    if ar<3.5:
+        status['warnings'].append(f'Aspect ratio {ar:.2f} is low: geometry.span_m and area_m2 must describe the '
+                                  'full mirrored wing (reflection plate), not the half model')
+    return ar
+
+
+def overlay_3d(f, numerical, fits, induced, polarfits, aspect, interval, out):
+    """Combined report figures: 3D experiment vs 2D experiment vs all 3D solvers vs theory."""
+    exp3=f[(f.model=='3d')&(f.method=='balance')] if len(f) else pd.DataFrame()
+    if not len(exp3):
+        return
+    exp2=f[f.model=='2d'] if len(f) else pd.DataFrame()
+    if len(exp2):
+        exp2=exp2[exp2.method==('surface_wake' if (exp2.method=='surface_wake').any() else 'surface')]
+    num3=numerical[numerical.model=='3d'] if len(numerical) else pd.DataFrame()
+    styles=['-','--','-.',':']
+
+    def experiments(ax,x,y):
+        for sweep,g in exp3.groupby('sweep'):
+            g=g.sort_values('alpha_deg'); ax.plot(g[x],g[y],'o',mfc='none',ms=5,label=f'3D experiment ({sweep})')
+        for sweep,g in exp2.groupby('sweep') if len(exp2) else []:
+            g=g.sort_values('alpha_deg')
+            ax.plot(g[x],g[y],'s',mfc='none',ms=4,label=f'2D experiment, {g.method.iloc[0]} ({sweep})')
+
+    def solvers(ax,x,y):
+        if not len(num3): return
+        for i,((solver,regime,re),g) in enumerate(num3.groupby(['solver','regime','reynolds'])):
+            g=g.sort_values('alpha_deg')
+            if g[y].notna().any() and g[x].notna().any():
+                ax.plot(g[x],g[y],styles[i%4],lw=1.3,label=f'{solver} {regime}, Re={re:.3g}')
+
+    def finish(ax,xl,yl,name):
+        ax.set(xlabel=xl,ylabel=yl); ax.grid(alpha=.25); ax.legend(fontsize=7); save_plot(ax.figure,name,out)
+
+    fig,ax=plt.subplots(figsize=(6.4,4.6)); experiments(ax,'alpha_deg','cl'); solvers(ax,'alpha_deg','cl')
+    twod=[r for r in fits if r['model']=='2d']
+    if twod and aspect:
+        pref=[r for r in twod if r['method']=='surface_wake'] or twod
+        r2=pref[0]; slopes=finite_wing_slopes(r2['slope_per_rad'],aspect)
+        aa=np.linspace(interval[0]-2,interval[1]+4,30)
+        for (key,lab),ls in zip([('lifting_line','Lifting line, elliptic'),('helmbold','Helmbold')],['--',':']):
+            ax.plot(aa,slopes[key]*np.deg2rad(aa-r2['zero_lift_alpha_deg']),ls,color='grey',lw=1,
+                    label=f'{lab} ($a$={slopes[key]:.2f}/rad)')
+    finish(ax,r'$\alpha$ [deg]',r'$C_L$ [-]','overlay_3d_cl_alpha')
+
+    fig,ax=plt.subplots(figsize=(6.4,4.6)); experiments(ax,'cd','cl')
+    if len(num3): solvers(ax,'cd','cl')
+    finish(ax,r'$C_D$ [-]',r'$C_L$ [-]','overlay_3d_drag_polar')
+
+    fig,ax=plt.subplots(figsize=(6.4,4.6)); experiments(ax,'alpha_deg','cm_c4'); solvers(ax,'alpha_deg','cm_c4')
+    finish(ax,r'$\alpha$ [deg]',r'$C_{m,c/4}$ [-]','overlay_3d_cm_alpha')
+
+    if induced is not None or len(num3):
+        fig,ax=plt.subplots(figsize=(6.4,4.6))
+        if induced is not None:
+            for sweep,g in induced.groupby('sweep'):
+                g=g.sort_values('cl'); ax.plot(g.cl,g.cdi_estimate,'o',mfc='none',ms=5,
+                                               label=rf'Experiment, $\delta=\tau$ ({sweep})')
+        solvers(ax,'cl','cdi')
+        finish(ax,r'$C_L$ [-]',r'$C_{D_i}$ [-]','overlay_3d_cdi_cl')
+
+    if polarfits:
+        fig,ax=plt.subplots(figsize=(6.4,4.6))
+        for pf in polarfits:
+            g=exp3[exp3.sweep==pf['sweep']]
+            ax.plot(g.cl**2,g.cd,'o',mfc='none',ms=5,label=f"3D experiment ({pf['sweep']})")
+            xx=np.linspace(0,(g.cl**2).max(),30)
+            ax.plot(xx,pf['cd0']+pf['k']*xx,'-',lw=1,
+                    label=rf"fit in {interval[0]:g}..{interval[1]:g} deg: $C_{{D_0}}$={pf['cd0']:.4f}, $e$={pf['e_polar']:.2f}")
+        finish(ax,r'$C_L^2$ [-]',r'$C_D$ [-]','drag_polar_fit_3d')

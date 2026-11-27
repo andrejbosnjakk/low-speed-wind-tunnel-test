@@ -31,6 +31,8 @@ class WorkflowTests(unittest.TestCase):
     def test_measured_half_wing_loads_use_full_wing_reference(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp); self.workspace(p)
+            cfgpath=p/'scripts/config/project.json'; cfg=json.loads(cfgpath.read_text())
+            cfg['balance'].update(axes='wind',moment_reference_x_c=0.25); cfgpath.write_text(json.dumps(cfg))
             raw=p/'data/raw/3d'
             (raw/'runs.csv').write_text(
                 'run_id,model,alpha_deg,temperature_c,p_atm_pa,delta_pb_pa,pt_inf_pa,ps_measured_pa,sweep\n'

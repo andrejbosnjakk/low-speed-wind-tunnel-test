@@ -15,6 +15,7 @@ def make_demo(root, output):
     cfg=json.loads((root/'scripts/config/project.json').read_text(encoding='utf-8'))
     cfg['synthetic']=True
     cfg['geometry'].update(chord_m=.1,span_m=.4,area_m2=.04,balance_load_basis='half_wing')
+    cfg['balance'].update(axes='wind',moment_reference_x_c=.25)
     cfg['linear_fit_alpha_deg']=[-4,8]
     cfg['corrections'].update(verified=True,sigma=.005,notes='SYNTHETIC TEST ONLY; assumed coefficients')
     (workspace/'scripts/config/project.json').write_text(json.dumps(cfg),encoding='utf-8')
