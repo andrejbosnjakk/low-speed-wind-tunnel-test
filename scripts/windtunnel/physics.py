@@ -2,14 +2,16 @@
 import numpy as np
 
 
-def reference(temperature_c, p_atm_pa, delta_pb_pa, pt_inf_pa, chord_m, coefficients):
+def reference(temperature_c, p_atm_pa, delta_pb_pa, pt_inf_pa, chord_m, coefficients, *, pressure_datum='absolute'):
     t = temperature_c + 273.15
-    if not np.isfinite([t,p_atm_pa,chord_m,delta_pb_pa,pt_inf_pa]).all() or t <= 0 or p_atm_pa <= 0 or chord_m <= 0 or delta_pb_pa < 0:
+    if not np.isfinite([t,p_atm_pa,chord_m,delta_pb_pa]).all() or t <= 0 or p_atm_pa <= 0 or chord_m <= 0 or delta_pb_pa < 0:
         raise ValueError("Temperature, atmospheric pressure, chord or calibration pressure is invalid")
     rho = p_atm_pa / (287.05 * t)
     mu = 1.716e-5 * (t / 273.15)**1.5 * (273.15 + 110.4) / (t + 110.4)
     q = np.polynomial.polynomial.polyval(delta_pb_pa, coefficients)
-    if q <= 0 or pt_inf_pa <= q:
+    if pressure_datum not in ('absolute','scanner','unavailable'):
+        raise ValueError('Unknown pressure datum')
+    if not np.isfinite(q) or q <= 0 or (pressure_datum=='absolute' and np.isfinite(pt_inf_pa) and pt_inf_pa <= q):
         raise ValueError("Nonphysical reference dynamic/static pressure")
     u = np.sqrt(2 * q / rho)
     return dict(temperature_k=t, rho_kg_m3=rho, mu_pa_s=mu, q_pa=q,
@@ -103,8 +105,11 @@ def fit_lift(alpha_deg, cl):
 
 
 def efficiency(a0, a, aspect_ratio):
+    """Effective lift-slope correction and the course's conditional drag estimate."""
+    if not np.isfinite([a0, a, aspect_ratio]).all() or min(a0, a, aspect_ratio) <= 0:
+        raise ValueError('Lift slopes and aspect ratio must be positive and finite')
     tau = np.pi*aspect_ratio*(1/a-1/a0)-1
-    return dict(tau=tau, delta=tau, e=1/(1+tau))
+    return dict(tau=tau, delta=tau, e=1/(1+tau) if tau>-1 else np.nan)
 
 
 def balance_coefficients(force_1, force_2, moment, alpha_deg, q, area, chord, axes, x_ref_c, xref=0.25):
@@ -118,7 +123,7 @@ def balance_coefficients(force_1, force_2, moment, alpha_deg, q, area, chord, ax
     """
     if axes not in ('wind','body'):
         raise ValueError("balance.axes must be 'wind' or 'body'")
-    if x_ref_c is None or not np.isfinite(x_ref_c):
+    if np.isfinite(moment) and (x_ref_c is None or not np.isfinite(x_ref_c)):
         raise ValueError('Set balance.moment_reference_x_c (balance moment axis, x/c from LE)')
     if q <= 0 or area <= 0 or chord <= 0:
         raise ValueError('q, area and chord must be positive')
@@ -131,7 +136,7 @@ def balance_coefficients(force_1, force_2, moment, alpha_deg, q, area, chord, ax
         normal, axial = force_1, force_2
         lift = normal*np.cos(a)-axial*np.sin(a)
         drag = normal*np.sin(a)+axial*np.cos(a)
-    m_xref = moment+(xref-x_ref_c)*chord*normal
+    m_xref = moment+(xref-x_ref_c)*chord*normal if np.isfinite(moment) else np.nan
     qs = q*area
     return dict(cl=lift/qs, cd=drag/qs, cn=normal/qs, ca=axial/qs, cm_c4=m_xref/(qs*chord),
                 lift_n=lift, drag_n=drag, moment_nm=m_xref)

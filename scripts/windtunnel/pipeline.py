@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import shutil
-import traceback
+import tempfile
 
 import numpy as np
 import pandas as pd
@@ -36,7 +36,8 @@ def load_csv(raw, name):
         raise ValueError(f'{path.name}: missing columns {sorted(missing)}')
     for col in set(SCHEMAS[name])-TEXT:
         frame[col] = pd.to_numeric(frame[col], errors='raise')
-        optional = (name in ('numerical_polar','numerical_cp','observations') or col=='ps_measured_pa')
+        optional = (name in ('numerical_polar','numerical_cp','observations') or
+                    col in ('ps_measured_pa','pt_inf_pa','moment_nm','tare_moment_nm'))
         if not optional and not np.isfinite(frame[col]).all():
             raise ValueError(f'{path.name}: {col} must contain finite numbers')
         if np.isinf(frame[col]).any():
@@ -93,25 +94,56 @@ def curve(frame, x, ys, xlabel, ylabel, name, out):
                         label=f'{display}: {y}')
     ax.set(xlabel=xlabel.replace('alpha [deg]',r'$\alpha$ [deg]'),ylabel=ylabel)
     ax.grid(alpha=.25)
-    ax.legend(fontsize=7)
+    if ax.get_legend_handles_labels()[0]:
+        ax.legend(fontsize=7)
     save_plot(fig,name,out)
 
 
 def analyze(root, raw=None, output=None):
     root=Path(root)
+    raw=Path(raw or root/'data/raw/3d')
+    output=Path(output or root/'data/processed/analysis')
+    # Render outside the sync folder. Publish individual files because sync clients
+    # can hold directory handles open on Windows and prevent directory renames.
+    with tempfile.TemporaryDirectory(prefix='windtunnel-') as working:
+        stage=Path(working)
+        status=_analyze(root,raw,stage)
+        publish_outputs(stage,output,status['files'])
+        return status
+
+
+def publish_outputs(stage, output, files):
+    output=output.resolve()
+    output.mkdir(parents=True,exist_ok=True)
+    old_status=output/'status.json'
+    previous=json.loads(old_status.read_text(encoding='utf-8')).get('files',[]) if old_status.is_file() else []
+    for relative in [*files,'manifest.json','status.json']:
+        target=output/relative
+        target.parent.mkdir(parents=True,exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=target.parent, prefix='.windtunnel-', delete=False) as handle:
+            temp=Path(handle.name)
+        try:
+            shutil.copyfile(stage/relative,temp)
+            temp.replace(target)
+        finally:
+            temp.unlink(missing_ok=True)
+    for relative in set(previous)-set(files):
+        target=(output/relative).resolve()
+        if (target.name=='SYNTHETIC_ONLY.txt' and target.parent==output
+                or any(target.is_relative_to(output/folder) for folder in ('tables','figures'))):
+            if target.is_file():
+                target.unlink()
+
+
+def _analyze(root, raw, stage):
     cfg=json.loads((root/'scripts/config/project.json').read_text(encoding='utf-8'))
     if cfg['geometry']['moment_reference_x_c']!=0.25:
         raise ValueError('This project requires moments about c/4')
-    raw=Path(raw or root/'data/raw/3d')
-    output=Path(output or root/'data/processed/analysis')
-    # Build in a staging directory; replace only this generated destination on success.
-    stage=output.parent/(output.name+'.building')
-    if stage.exists(): shutil.rmtree(stage)
     for folder in ('tables','figures'): (stage/folder).mkdir(parents=True,exist_ok=True)
     if cfg.get('synthetic'):
         (stage/'SYNTHETIC_ONLY.txt').write_text('Synthetic software-test data. Not experimental evidence.\n')
     status={'generated_at':datetime.now(timezone.utc).isoformat(),'state':'waiting',
-            'warnings':[], 'steps':{}, 'raw_directory':str(raw.resolve()), 'run_count':0}
+            'warnings':list(cfg.get('experimental_notes', [])), 'steps':{}, 'raw_directory':str(raw.resolve()), 'run_count':0}
     data={n:load_csv(raw,n) for n in SCHEMAS}
     runs=data['runs']
     if runs.run_id.duplicated().any(): raise ValueError('runs.csv: run_id must be unique')
@@ -136,8 +168,10 @@ def analyze(root, raw=None, output=None):
     if len(runs) and (chord is None or chord<=0):
         raise ValueError('Set measured geometry.chord_m before analysis')
     for run in runs.itertuples(index=False):
+        pressure_datum=getattr(run,'pressure_datum','absolute')
         ref=reference(run.temperature_c,run.p_atm_pa,run.delta_pb_pa,run.pt_inf_pa,chord,
-                      cfg['calibration']['q_coefficients_ascending'])
+                      cfg['calibration']['q_coefficients_ascending'],pressure_datum=pressure_datum)
+        ref['pressure_datum']=pressure_datum
         ref['static_difference_pa']=run.ps_measured_pa-ref['p_inf_pa']
         unc=cfg['reference_standard_uncertainty']
         if all(v is not None for v in unc.values()):
@@ -155,6 +189,8 @@ def analyze(root, raw=None, output=None):
         s=data['surface'][data['surface'].run_id==run.run_id]
         w=data['wake'][data['wake'].run_id==run.run_id]
         b=data['balance'][data['balance'].run_id==run.run_id]
+        if (len(s) or len(w)) and not np.isfinite(ref['p_inf_pa']):
+            raise ValueError(f'{run.run_id}: need a reference total pressure for 2D pressure reduction')
         if len(s):
             if run.model!='2d': raise ValueError('Surface integration is 2D; use balance for 3D wing')
             vals=surface_forces(s,ref['p_inf_pa'],ref['q_pa'],run.alpha_deg,
@@ -197,6 +233,8 @@ def analyze(root, raw=None, output=None):
                 raise ValueError('geometry.balance_load_basis must be half_wing or full_wing')
             scale=2 if run.model=='3d' and load_basis=='half_wing' else 1
             bcfg=cfg.get('balance',{})
+            if np.isfinite(row.moment_nm) and not np.isfinite(row.tare_moment_nm):
+                raise ValueError(f'{run.run_id}: supplied pitching moment requires a tare value')
             # Tare is subtracted in the balance's own axes; the half->full scaling is linear,
             # so it commutes with the axis conversion and moment transfer below.
             vals=balance_coefficients(scale*(row.lift_n-row.tare_lift_n),scale*(row.drag_n-row.tare_drag_n),
@@ -265,7 +303,7 @@ def analyze(root, raw=None, output=None):
                 fits.append({'model':model,'method':method,'sweep':sweep,**fit})
                 fig,ax=plt.subplots(figsize=(6.4,4.2))
                 ax.plot(g.alpha_deg,g.cl,'o',label='Raw experiment')
-                xx=np.array(interval)
+                xx=np.array([g.alpha_deg.min(),g.alpha_deg.max()])
                 yy=fit['slope_per_rad']*np.deg2rad(xx-fit['zero_lift_alpha_deg'])
                 ax.plot(xx,yy,'--',label='Selected linear fit')
                 ax.set(xlabel=r'$\alpha$ [deg]',ylabel=r'$C_L$ [-]',title=f'{model} / {method} / {sweep}')
@@ -285,15 +323,33 @@ def analyze(root, raw=None, output=None):
                     if not len(t): continue
                     r2=t.iloc[0]; ar=span**2/area
                     values=efficiency(r2.slope_per_rad,r3.slope_per_rad,ar)
-                    if values['tau']<0: status['warnings'].append('Negative fitted tau: inspect fit range and uncertainty')
-                    estimates.append({'sweep':r3.sweep,'aspect_ratio':ar,'method_2d':r2.method,**values})
+                    tau=values['tau']
+                    physical=tau>=0
+                    if not physical:
+                        status['warnings'].append(f'{r3.sweep} sweep: negative tau makes the assumed delta=tau drag breakdown provisional for a planar wing')
+                    slope_se=np.pi*ar*np.hypot(r3.slope_se_per_rad/r3.slope_per_rad**2,
+                                              r2.slope_se_per_rad/r2.slope_per_rad**2)
+                    estimates.append({'sweep':r3.sweep,'aspect_ratio':ar,'method_2d':r2.method,
+                                      'tau_slope_fit_se':slope_se,'planar_drag_model_valid':physical,
+                                      'elliptic_slope_per_rad':finite_wing_slopes(r2.slope_per_rad,ar)['lifting_line'],
+                                      **values})
+                    if tau<=-1:
+                        continue
                     g=f[(f.model=='3d')&(f.method=='balance')&(f.sweep==r3.sweep)].copy()
-                    g['cdi_estimate']=(1+values['tau'])*g.cl**2/(np.pi*ar)
-                    g['cd_profile_estimate']=g.cd-g.cdi_estimate; induced.append(g)
+                    g['cdi_estimate']=(1+tau)*g.cl**2/(np.pi*ar)
+                    g['cd_remainder_estimate']=g.cd-g.cdi_estimate
+                    g['drag_breakdown_provisional']=not physical
+                    induced.append(g)
                 if estimates:
                     eff=estimates; table(pd.DataFrame(estimates),'wing_efficiency',stage)
+                if induced:
                     induced=pd.concat(induced); table(induced,'induced_drag',stage)
-                    curve(induced,'alpha_deg',['cd','cdi_estimate','cd_profile_estimate'],'alpha [deg]','$C_D$ [-]','induced_drag',stage)
+                    axis_label='Drag coefficient [-]'
+                    if induced.drag_breakdown_provisional.any():
+                        axis_label+=' (estimated components provisional)'
+                    curve(induced,'alpha_deg',['cd','cdi_estimate','cd_remainder_estimate'],'alpha [deg]',axis_label,'induced_drag',stage)
+                else:
+                    induced=None
     elif len(f): status['warnings'].append('Choose a pre-stall linear_fit_alpha_deg interval to estimate slopes and tau')
     aspect=wing_aspect_ratio(cfg,status)
     polarfits=[]
@@ -306,11 +362,13 @@ def analyze(root, raw=None, output=None):
     numerical=data['numerical_polar']; comparisons=[]
     if len(numerical):
         if not set(numerical.model)<= {'2d','3d'}: raise ValueError('Numerical model must be 2d or 3d')
-        if numerical[['reynolds','alpha_deg','cl','cd','cm_c4']].isna().any().any():
-            raise ValueError('Numerical polar requires Reynolds number, alpha, Cl, Cd, Cm')
+        if numerical[['reynolds','alpha_deg','cl','cd']].isna().any().any():
+            raise ValueError('Numerical polar requires Reynolds number, alpha, Cl and Cd')
         if (numerical.reynolds<=0).any(): raise ValueError('Numerical Reynolds number must be positive')
         table(numerical,'numerical_polars',stage)
-        for (solver,model,regime,re),g in numerical.groupby(['solver','model','regime','reynolds']):
+        for index,((solver,model,regime,re),g) in enumerate(numerical.groupby(['solver','model','regime','reynolds'])):
+            if g.alpha_deg.duplicated().any():
+                raise ValueError('Duplicate numerical angles within solver/model/regime/Re')
             curves=f[f.model==model].copy() if len(f) else pd.DataFrame()
             if len(curves):
                 rmap={r['run_id']:r['reynolds'] for r in refs}
@@ -320,25 +378,26 @@ def analyze(root, raw=None, output=None):
                 fig,ax=plt.subplots(figsize=(6.4,4.2)); gg=g.sort_values('alpha_deg')
                 ax.plot(gg.alpha_deg,gg[y],'-',label=f'{solver} {regime}, Re={re:g}')
                 if len(curves) and y in curves:
-                    for method,t in curves.groupby('method'):
-                        ax.plot(t.alpha_deg,t[y],'o',label=method)
-                if y=='cdi' and eff:
-                    for estimate in eff:
-                        ax.plot(g.alpha_deg,(1+estimate['tau'])*g.cl**2/(np.pi*estimate['aspect_ratio']),
-                                '--',label=f"tau estimate, {estimate['sweep']}")
+                    for (method,sweep),t in curves.dropna(subset=[y]).groupby(['method','sweep']):
+                        ax.plot(t.alpha_deg,t[y],'o',label=f'{method} / {sweep}')
+                if y=='cdi' and model=='3d' and induced is not None and len(curves):
+                    for sweep,t in induced[induced.run_id.isin(curves.run_id)].groupby('sweep'):
+                        label=f'Tunnel estimate, {sweep}'
+                        if t.drag_breakdown_provisional.any():
+                            label+=' (provisional)'
+                        ax.plot(t.alpha_deg,t.cdi_estimate,'o',label=label)
                 ax.set(xlabel='alpha [deg]',ylabel=f'{y} [-]',title=f'{model}: numerical comparison')
                 ax.legend(fontsize=7); ax.grid(alpha=.25)
-                save_plot(fig,f'numerical_{len(comparisons):03}_{y}',stage)
+                save_plot(fig,f'numerical_{index:03}_{y}',stage)
             if len(curves):
-                if g.alpha_deg.duplicated().any(): raise ValueError('Duplicate numerical angles within solver/model/regime/Re')
                 for _,r in curves.iterrows():
                     exact=g[abs(g.alpha_deg-r.alpha_deg)<1e-5]
                     if len(exact):
-                        n=exact.iloc[0]; comparisons.append({'run_id':r.run_id,'solver':solver,'regime':regime,
-                            'method':r.method,**{f'delta_{y}':r[y]-n[y] for y in ('cl','cd','cm_c4')}})
-                # Ensure unique output filenames even when there are no matched angles.
-            comparisons.append({'solver':solver,'model':model,'regime':regime,'reynolds':re,'summary_only':True})
-        table(pd.DataFrame(comparisons),'numerical_differences',stage)
+                        n=exact.iloc[0]; comparisons.append({'run_id':r.run_id,'solver':solver,'model':model,
+                            'regime':regime,'reynolds':re,'method':r.method,'sweep':r.sweep,
+                            **{f'delta_{y}':r[y]-n[y] for y in ('cl','cd','cm_c4')}})
+        if comparisons:
+            table(pd.DataFrame(comparisons),'numerical_differences',stage)
     overlay_3d(f,data['numerical_polar'],fits,induced if eff else None,polarfits,aspect,interval,stage)
     obs=data['observations']
     if len(obs):
@@ -355,13 +414,11 @@ def analyze(root, raw=None, output=None):
         'numerical_polar':bool(len(numerical)),'numerical_cp':bool(len(data['numerical_cp'])),
         'observations':bool(len(obs))}
     status['state']='processed' if len(runs) else 'waiting'
-    status['files']=[str(p.relative_to(stage)).replace('\\','/') for p in stage.rglob('*') if p.is_file()]
+    status['files']=sorted(p.relative_to(stage).as_posix() for p in stage.rglob('*') if p.is_file())
     manifest={'scripts/config':cfg,'inputs':{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in raw.glob('*.csv')},
               'generated_at':status['generated_at'],'numpy_version':np.__version__,'pandas_version':pd.__version__}
     (stage/'manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf-8')
     (stage/'status.json').write_text(json.dumps(status,indent=2),encoding='utf-8')
-    if output.exists(): shutil.rmtree(output)
-    stage.rename(output)
     return status
 
 
@@ -390,8 +447,12 @@ def overlay_3d(f, numerical, fits, induced, polarfits, aspect, interval, out):
 
     def experiments(ax,x,y):
         for sweep,g in exp3.groupby('sweep'):
+            g=g.dropna(subset=[x,y])
+            if g.empty: continue
             g=g.sort_values('alpha_deg'); ax.plot(g[x],g[y],'o',mfc='none',ms=5,label=f'3D experiment ({sweep})')
         for sweep,g in exp2.groupby('sweep') if len(exp2) else []:
+            g=g.dropna(subset=[x,y])
+            if g.empty: continue
             g=g.sort_values('alpha_deg')
             ax.plot(g[x],g[y],'s',mfc='none',ms=4,label=f'2D experiment, {g.method.iloc[0]} ({sweep})')
 
@@ -403,17 +464,23 @@ def overlay_3d(f, numerical, fits, induced, polarfits, aspect, interval, out):
                 ax.plot(g[x],g[y],styles[i%4],lw=1.3,label=f'{solver} {regime}, Re={re:.3g}')
 
     def finish(ax,xl,yl,name):
-        ax.set(xlabel=xl,ylabel=yl); ax.grid(alpha=.25); ax.legend(fontsize=7); save_plot(ax.figure,name,out)
+        ax.set(xlabel=xl,ylabel=yl); ax.grid(alpha=.25)
+        if ax.get_legend_handles_labels()[0]:
+            ax.legend(fontsize=7)
+            save_plot(ax.figure,name,out)
+        else:
+            plt.close(ax.figure)
 
     fig,ax=plt.subplots(figsize=(6.4,4.6)); experiments(ax,'alpha_deg','cl'); solvers(ax,'alpha_deg','cl')
-    twod=[r for r in fits if r['model']=='2d']
+    wing_fit_sweeps = {r['sweep'] for r in fits if r['model']=='3d' and r['method']=='balance'}
+    twod = [r for r in fits if r['model']=='2d' and r['sweep'] in wing_fit_sweeps]
     if twod and aspect:
         pref=[r for r in twod if r['method']=='surface_wake'] or twod
         r2=pref[0]; slopes=finite_wing_slopes(r2['slope_per_rad'],aspect)
         aa=np.linspace(interval[0]-2,interval[1]+4,30)
         for (key,lab),ls in zip([('lifting_line','Lifting line, elliptic'),('helmbold','Helmbold')],['--',':']):
             ax.plot(aa,slopes[key]*np.deg2rad(aa-r2['zero_lift_alpha_deg']),ls,color='grey',lw=1,
-                    label=f'{lab} ($a$={slopes[key]:.2f}/rad)')
+                    label=f"{lab} ({r2['sweep']} sweep, $a$={slopes[key]:.2f}/rad)")
     finish(ax,r'$\alpha$ [deg]',r'$C_L$ [-]','overlay_3d_cl_alpha')
 
     fig,ax=plt.subplots(figsize=(6.4,4.6)); experiments(ax,'cd','cl')
@@ -427,8 +494,10 @@ def overlay_3d(f, numerical, fits, induced, polarfits, aspect, interval, out):
         fig,ax=plt.subplots(figsize=(6.4,4.6))
         if induced is not None:
             for sweep,g in induced.groupby('sweep'):
-                g=g.sort_values('cl'); ax.plot(g.cl,g.cdi_estimate,'o',mfc='none',ms=5,
-                                               label=rf'Experiment, $\delta=\tau$ ({sweep})')
+                g=g.sort_values('cl')
+                suffix=', provisional' if g.drag_breakdown_provisional.any() else ''
+                ax.plot(g.cl,g.cdi_estimate,'o',mfc='none',ms=5,
+                        label=rf'Tunnel estimate, $\delta=\tau$ ({sweep}{suffix})')
         solvers(ax,'cl','cdi')
         finish(ax,r'$C_L$ [-]',r'$C_{D_i}$ [-]','overlay_3d_cdi_cl')
 
@@ -437,7 +506,8 @@ def overlay_3d(f, numerical, fits, induced, polarfits, aspect, interval, out):
         for pf in polarfits:
             g=exp3[exp3.sweep==pf['sweep']]
             ax.plot(g.cl**2,g.cd,'o',mfc='none',ms=5,label=f"3D experiment ({pf['sweep']})")
-            xx=np.linspace(0,(g.cl**2).max(),30)
+            fitted_lift_squared=g.loc[g.alpha_deg.between(*interval),'cl']**2
+            xx=np.linspace(fitted_lift_squared.min(),fitted_lift_squared.max(),30)
             ax.plot(xx,pf['cd0']+pf['k']*xx,'-',lw=1,
                     label=rf"fit in {interval[0]:g}..{interval[1]:g} deg: $C_{{D_0}}$={pf['cd0']:.4f}, $e$={pf['e_polar']:.2f}")
         finish(ax,r'$C_L^2$ [-]',r'$C_D$ [-]','drag_polar_fit_3d')

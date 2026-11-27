@@ -6,7 +6,7 @@ import json
 import tempfile
 import shutil
 import pandas as pd
-from windtunnel.pipeline import analyze,load_csv
+from windtunnel.pipeline import analyze,load_csv,publish_outputs
 
 ROOT=Path(__file__).resolve().parents[2]
 
@@ -22,6 +22,23 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(result['state'],'waiting')
             self.assertFalse(any(result['steps'].values()))
             self.assertEqual(result['files'],[])
+
+    def test_publish_updates_generated_files_and_preserves_audit_notes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp)
+            stage,out=base/'stage',base/'output'
+            for path in (stage,out):
+                (path/'tables').mkdir(parents=True)
+            (stage/'tables/new.csv').write_text('new\n')
+            (out/'tables/old.csv').write_text('old\n')
+            (out/'audit.txt').write_text('review notes')
+            (out/'status.json').write_text(json.dumps({'files':['tables/old.csv']}))
+            (stage/'status.json').write_text(json.dumps({'files':['tables/new.csv']}))
+            (stage/'manifest.json').write_text('{}')
+            publish_outputs(stage,out,['tables/new.csv'])
+            self.assertEqual((out/'tables/new.csv').read_text(),'new\n')
+            self.assertFalse((out/'tables/old.csv').exists())
+            self.assertEqual((out/'audit.txt').read_text(),'review notes')
 
     def test_bad_schema_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -61,9 +78,5 @@ class WorkflowTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp); (p/'wake.csv').write_text('run_id,y_m,pt_pa,ps_pa\na,0,NaN,900\n')
             with self.assertRaisesRegex(ValueError,'finite'): load_csv(p,'wake')
-
-    def test_report_body_empty(self):
-        for p in (ROOT/'report/sections').glob('*.tex'):
-            self.assertEqual(p.read_text().strip(),'')
 
 if __name__=='__main__': unittest.main()

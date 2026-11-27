@@ -56,7 +56,7 @@ ft         (total forces; save all FT dumps into one file, e.g. output/avl_ft.tx
 
 ## Processing the experiment
 
-The [Python analysis workspace](scripts/README.md) includes setup instructions and a dashboard for the balance data and solver comparisons. Input templates are in [`data/templates/`](data/templates/). Use the same [`SD6060 coordinates`](airfoil/sd6060.dat) for XFLR5 and the existing [AVL model](avl/sd6060_wing.avl).
+Run `python scripts/run.py analyze` from the repository root. Figures and LaTeX tables are written to `data/processed/analysis/`. The report entry point is [`report/main.tex`](report/main.tex). Input templates are in [`data/templates/`](data/templates/). Use the same [`SD6060 coordinates`](airfoil/sd6060.dat) for XFLR5 and the existing [AVL model](avl/sd6060_wing.avl). See the [setup guide](scripts/README.md) for details.
 
 ## Converting solver output
 ```

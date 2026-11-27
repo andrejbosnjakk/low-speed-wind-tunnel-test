@@ -6,7 +6,7 @@ import tempfile
 import numpy as np
 import pandas as pd
 from windtunnel.physics import balance_coefficients, finite_wing_slopes, drag_polar_fit, efficiency
-from windtunnel.importers import parse_table, parse_avl, import_polar
+from windtunnel.importers import parse_table, parse_avl, import_polar, read_xflr5_cp_graph
 
 
 class BalanceTests(unittest.TestCase):
@@ -37,6 +37,12 @@ class BalanceTests(unittest.TestCase):
             balance_coefficients(1,1,1,0,1,1,1,'wind',None)
         with self.assertRaisesRegex(ValueError,'axes'):
             balance_coefficients(1,1,1,0,1,1,1,None,.25)
+
+    def test_unmeasured_moment_keeps_lift_and_drag(self):
+        r=balance_coefficients(10,1,np.nan,4,self.q,self.S,self.c,'wind',None)
+        self.assertAlmostEqual(r['cl'],10/(self.q*self.S))
+        self.assertAlmostEqual(r['cd'],1/(self.q*self.S))
+        self.assertTrue(np.isnan(r['cm_c4']))
 
     def test_theory_slopes_and_tau_consistency(self):
         a0,AR=6.0,5.26
@@ -105,6 +111,28 @@ class ImportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             r=parse_table(self.write(d,'p.txt',XFOIL_PACC))[0]
             self.assertAlmostEqual(r['cm_c4'],-.07); self.assertIsNone(r['cdi'])
+
+    def test_empty_moment_does_not_shift_induced_drag(self):
+        with tempfile.TemporaryDirectory() as d:
+            source=self.write(d,'wing.csv','alpha,CL,CD,Cm,CDi\n4,.4,.02,,.01\n')
+            target=Path(d)/'numerical_polar.csv'
+            args=(source,'table','XFLR5-LLT','3d','viscous',170000,target)
+            import_polar(*args)
+            row=pd.read_csv(target).iloc[0]
+            self.assertAlmostEqual(row.cdi,.01)
+            self.assertTrue(pd.isna(row.cm_c4))
+            with self.assertRaisesRegex(ValueError,'already contains'):
+                import_polar(*args)
+
+    def test_cp_graph_uses_header_and_separates_branches(self):
+        with tempfile.TemporaryDirectory() as d:
+            source=self.write(d,'Cp_Re0.213.csv',
+                'X,sd6060-Re= 1.7e+05-Alpha= 4.00-NCrit=9,,,\n'
+                '1,.15\n.5,-.6\n0,.03\n.5,.3\n1,.15\n')
+            rows=read_xflr5_cp_graph(source)
+            self.assertEqual(len(rows),6)
+            self.assertEqual(rows[1],('XFLR5','viscous',170000,4,'upper',.5,-.6))
+            self.assertEqual(rows[4],('XFLR5','viscous',170000,4,'lower',.5,.3))
 
     def test_avl_blocks_and_csv_append(self):
         with tempfile.TemporaryDirectory() as d:
