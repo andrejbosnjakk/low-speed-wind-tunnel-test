@@ -190,11 +190,17 @@ def analyze(root, raw=None, output=None):
         if len(b):
             area=cfg['geometry']['area_m2']
             if area is None or area<=0: raise ValueError('Set measured geometry.area_m2 for balance data')
-            row=b.iloc[0]; lift=row.lift_n-row.tare_lift_n; drag=row.drag_n-row.tare_drag_n
-            moment=row.moment_nm-row.tare_moment_nm
+            row=b.iloc[0]
+            load_basis=cfg['geometry'].get('balance_load_basis','half_wing')
+            if run.model=='3d' and load_basis not in ('half_wing','full_wing'):
+                raise ValueError('geometry.balance_load_basis must be half_wing or full_wing')
+            scale=2 if run.model=='3d' and load_basis=='half_wing' else 1
+            lift=scale*(row.lift_n-row.tare_lift_n)
+            drag=scale*(row.drag_n-row.tare_drag_n)
+            moment=scale*(row.moment_nm-row.tare_moment_nm)
             forces.append({**base,'method':'balance','cl':lift/(ref['q_pa']*area),
                            'cd':drag/(ref['q_pa']*area),'cm_c4':moment/(ref['q_pa']*area*chord),
-                           'lift_n':lift,'drag_n':drag,'moment_nm':moment})
+                           'lift_n':lift,'drag_n':drag,'moment_nm':moment,'balance_load_scale':scale})
     if refs:
         rf=pd.DataFrame(refs); table(rf,'reference_conditions',stage)
         curve(rf,'alpha_deg',['u_inf_m_s'],r'$\alpha$ [deg]',r'$U_\infty$ [m/s]','reference_speed',stage)

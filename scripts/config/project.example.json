@@ -9,9 +9,10 @@
   },
   "geometry": {
     "airfoil": "SD6060",
-    "chord_m": null,
-    "span_m": null,
-    "area_m2": null,
+    "chord_m": 0.16,
+    "span_m": 0.8338,
+    "area_m2": 0.132292,
+    "balance_load_basis": "half_wing",
     "tunnel_height_m": 0.6,
     "moment_reference_x_c": 0.25
   },

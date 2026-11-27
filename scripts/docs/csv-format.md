@@ -16,4 +16,4 @@ All listed headers are required. `ps_measured_pa` may be blank if unavailable. O
 
 For each raw pressure channel establish its original units, gauge reference and calibration before mapping it to Pa. Store the original acquisition CSV under `data/raw/acquisition/` if you transform it, and keep the transformation documented. Never overwrite original course documents or acquisition data with processed values.
 
-Read `calculations.md` before filling surface geometry, tare, reference area or numerical moments. The geometry is entered in `scripts/config/project.json` or the dashboard. There are no assumed chord, span or area values in the real workspace.
+Read `calculations.md` before filling surface geometry, tare, reference area or numerical moments. The geometry is entered in `scripts/config/project.json` or the dashboard. The example config uses the manual's chord and mirrored full-wing span and area. Enter 3D balance readings and tare on the measured half-wing basis. The pipeline converts them to full-wing values after tare subtraction.

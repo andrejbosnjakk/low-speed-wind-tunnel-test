@@ -19,7 +19,7 @@ The dimensions and reference areas come from the *AE2130-II Low-Speed Wind Tunne
 | Full-wing aspect ratio, AR | 5.2552 ≈ 5.26 | b²/S = 0.8338² / 0.132292. |
 | Quarter-chord reference | 0.040 m | c/4 aft of the leading edge. The AVL model uses this reference. Confirm the balance moment reference before comparing moments. |
 
-Use the mirrored full-wing geometry for the solver model and aspect ratio. For load coefficients, pair measured half-wing loads with the half-wing area, or double the loads and use the full-wing area. The Python workflow uses the second convention when configured with the full-wing area. Confirm whether the balance export has already been converted.
+Use the mirrored full-wing geometry for the solver model and aspect ratio. Import the calibrated half-wing balance loads and their half-wing tare values directly. Python subtracts the tare, doubles the corrected 3D lift, drag and pitching moment, and normalizes them using the full-wing reference area. For an export already converted to full-wing loads, set `geometry.balance_load_basis` to `full_wing` in `scripts/config/project.json`.
 
 ## Data conventions
 

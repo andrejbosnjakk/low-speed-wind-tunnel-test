@@ -14,7 +14,7 @@ def make_demo(root, output):
     (workspace/'scripts/config').mkdir(parents=True,exist_ok=True)
     cfg=json.loads((root/'scripts/config/project.json').read_text(encoding='utf-8'))
     cfg['synthetic']=True
-    cfg['geometry'].update(chord_m=.1,span_m=.4,area_m2=.04)
+    cfg['geometry'].update(chord_m=.1,span_m=.4,area_m2=.04,balance_load_basis='half_wing')
     cfg['linear_fit_alpha_deg']=[-4,8]
     cfg['corrections'].update(verified=True,sigma=.005,notes='SYNTHETIC TEST ONLY; assumed coefficients')
     (workspace/'scripts/config/project.json').write_text(json.dumps(cfg),encoding='utf-8')
@@ -40,7 +40,7 @@ def make_demo(root, output):
                     rows['wake'].append([rid,y,ps+.5*ref['rho_kg_m3']*u*u,ps])
             else:
                 cd=.018+cl3**2/(np.pi*4*.8)
-                rows['balance'].append([rid,q*.04*cl3,q*.04*cd,-.02*q*.04*.1,0,0,0])
+                rows['balance'].append([rid,q*.02*cl3,q*.02*cd,-.02*q*.02*.1,0,0,0])
             cln=cl if model=='2d' else cl3
             cdi=0 if model=='2d' else cln**2/(np.pi*4*.8)
             rows['numerical_polar'].append(['XFOIL' if model=='2d' else 'XFLR5',model,'viscous',

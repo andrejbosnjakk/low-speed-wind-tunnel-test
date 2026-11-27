@@ -28,6 +28,27 @@ class WorkflowTests(unittest.TestCase):
             p=Path(tmp); (p/'runs.csv').write_text('wrong\n1\n')
             with self.assertRaisesRegex(ValueError,'missing columns'): load_csv(p,'runs')
 
+    def test_measured_half_wing_loads_use_full_wing_reference(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp); self.workspace(p)
+            raw=p/'data/raw/3d'
+            (raw/'runs.csv').write_text(
+                'run_id,model,alpha_deg,temperature_c,p_atm_pa,delta_pb_pa,pt_inf_pa,ps_measured_pa,sweep\n'
+                'wing,3d,4,20,101325,200,101500,,up\n')
+            (raw/'balance.csv').write_text(
+                'run_id,lift_n,drag_n,moment_nm,tare_lift_n,tare_drag_n,tare_moment_nm\n'
+                'wing,13,2,-0.4,3,1,-0.1\n')
+            analyze(p)
+            output=p/'data/processed/analysis/tables'
+            loads=pd.read_csv(output/'aerodynamic_coefficients.csv').iloc[0]
+            q=pd.read_csv(output/'reference_conditions.csv').iloc[0].q_pa
+            self.assertAlmostEqual(loads.lift_n,20)
+            self.assertAlmostEqual(loads.drag_n,2)
+            self.assertAlmostEqual(loads.moment_nm,-0.6)
+            self.assertAlmostEqual(loads.cl,20/(q*0.132292))
+            self.assertAlmostEqual(loads.cd,2/(q*0.132292))
+            self.assertAlmostEqual(loads.cm_c4,-0.6/(q*0.132292*0.16))
+
     def test_unknown_run_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp); self.workspace(p)
