@@ -4,6 +4,8 @@
 \usepackage{lmodern}
 \usepackage{graphicx}
 \usepackage{booktabs}
+\usepackage{tabularx}
+\IfFileExists{frontpage.pdf}{\usepackage{pdfpages}}{}
 \usepackage{longtable}
 \usepackage{amsmath,amssymb}
 \usepackage{siunitx}
@@ -44,40 +46,7 @@
 \input{personal-details}
 \begin{document}
 \hypersetup{pageanchor=false}
-\begin{titlepage}
-\centering
-{\Large Delft University of Technology\par}
-\vspace{4mm}
-{\large Faculty of Aerospace Engineering\par}
-\vspace{30mm}
-{\Huge Low-speed wind tunnel test\par}
-\vspace{5mm}
-{\Large AE2130-II\par}
-\vspace{3mm}
-{\large 2026--2027\par}
-\vspace{22mm}
-\begin{tabular}{@{}ll@{}}
-Test date: & \TestDate \\
-Date of delivery: & \DeliveryDate \\
-Group: & \GroupNumber \\
-Assistant / supervisor: & \SupervisorName
-\end{tabular}
-\vspace{18mm}
-
-\small
-\begin{tabular}{@{}p{55mm}lp{61mm}@{}}
-\toprule
-Name & Student number & Email address \\
-\midrule
-\StudentName & \StudentNumber & \StudentEmail \\
-\bottomrule
-\end{tabular}
-\vfill
-\begin{tabular}{@{}ll@{}}
-Approved: & \rule{45mm}{0.4pt} \\
-By: & \rule{45mm}{0.4pt}
-\end{tabular}
-\end{titlepage}
+\input{sections/front-page}
 \pagenumbering{roman}
 \hypersetup{pageanchor=true}
 \chapter*{Summary}
@@ -109,4 +78,5 @@ By: & \rule{45mm}{0.4pt}
 \input{sections/references}
 \appendix
 \input{sections/appendix}
+\input{sections/contributions}
 \end{document}

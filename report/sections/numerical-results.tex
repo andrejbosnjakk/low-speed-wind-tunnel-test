@@ -56,6 +56,9 @@ The negative upper-surface means indicate stronger solver suction on average at 
 
 \reportfigure{diagnostic-cp-residual}{.94}{Predicted minus measured section pressure at the actual tap coordinates at \(4^\circ\). Piecewise-linear interpolation is carried out within each solver trace.}{fig:cp-residual}
 
+\subsection{Pressure comparison at additional incidences}
+% Add the matched XFOIL and measured pressure distributions once available.
+
 \subsection{Predicted transition and pressure-drag growth}
 The corrected viscous section polar also supplies the solver's upper and lower transition coordinates. Figure~\ref{fig:section-transition} and Table~\ref{tab:transition-prediction} report them as modeled quantities. The solver input specifies a trip position at \(x/c=1.000\) on both sides. In this output a reported upper or lower transition coordinate of \(1.000\) gives no upstream transition location. The number describes the end of the modeled chord, so it should not be read as experimental evidence of a transition event at a physical tap.
 
@@ -140,6 +143,9 @@ The signed mean of the ten increasing-sweep wing matches is \(+0.0395\) in \(C_L
 \reportfigure{diagnostic-wing-residual}{.94}{Signed wing coefficient differences at matching angles and within the Reynolds tolerance. The end of the solver sweep limits the decreasing-incidence comparison to two points.}{fig:wing-residual}
 
 The assumed solver area factor affects the lift slope proportionally and does not shift the zero-lift angle. Without the \(1.00844\) conversion the fitted solver slope would be \(4.456\,\mathrm{rad^{-1}}\). This is still about \(4.6\%\) above the measurement, compared with \(5.5\%\) after the conversion. The positive lift bias is therefore robust to this small normalization choice. If the solver polar used an overridden area, the change would be in the coefficient scaling, while the physical geometry and input Reynolds-number estimate would remain separate issues.
+
+\subsubsection*{Verified XFLR5 polar reference area}
+% Add the reference area once the polar definition is confirmed.
 
 \subsection{Partition of total drag}
 At \(4^\circ\), the solver gives \(C_{Di}=0.01463\) and a remainder of \(0.01141\), whereas the provisional measured partition gives \(0.00840\) and \(0.01886\). The induced term is about \(0.0062\) higher in LLT, offset by a remainder about \(0.0075\) lower. The total predictions differ by only \(0.0012\) in magnitude. This cancellation continues near \(12^\circ\), where the modeled induced term is \(0.06186\) against \(0.04015\) inferred, and the modeled remainder is \(0.02462\) against \(0.04355\) inferred. Agreement in total drag is compatible with a substantial difference in the individual terms.

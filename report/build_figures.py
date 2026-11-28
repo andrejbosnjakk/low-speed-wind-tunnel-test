@@ -15,7 +15,7 @@ tables = analysis / "tables"
 raw = repo / "data/raw/3d"
 assets = report / "figures"
 assets.mkdir(exist_ok=True)
-for name in ["overlay_3d_cl_alpha","overlay_3d_drag_polar","overlay_3d_cdi_cl","static_pressure_check"]:
+for name in ["overlay_3d_cl_alpha","overlay_3d_drag_polar","overlay_3d_cdi_cl"]:
     shutil.copyfile(analysis / "figures" / f"{name}.pdf", assets / f"{name}.pdf")
 photos = repo.parent / "Measurment images/3D"
 for frame in [3, 13, 16]:
@@ -36,6 +36,20 @@ def setup(ax, x, y):
 def save(fig, name):
     fig.savefig(assets / f"{name}.pdf", bbox_inches="tight")
     plt.close(fig)
+
+reference = pd.read_csv(report / "supporting-data" / "reference_conditions.csv")
+fig, ax = plt.subplots(figsize=(6.8, 3.6), layout="constrained")
+for direction, label, color, marker, style in [
+    ("up", "Increasing", colors[0], "o", "-"),
+    ("down", "Decreasing", colors[1], "s", "--"),
+    ("turnaround", "Turnaround", colors[2], "^", "none"),
+]:
+    rows = reference[reference.model.eq("2d") & reference.sweep.eq(direction)]
+    ax.plot(rows.alpha_deg, rows.static_difference_pa, linestyle=style, color=color,
+            marker=marker, markersize=4, label=label)
+setup(ax, r"$\alpha$ (deg)", r"Measured minus reference static pressure (Pa)")
+ax.legend()
+save(fig, "static_pressure_check")
 
 loads = pd.read_csv(tables / "aerodynamic_coefficients.csv")
 surface = loads.query("method == 'surface'")

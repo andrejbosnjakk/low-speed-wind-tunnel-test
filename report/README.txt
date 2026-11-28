@@ -1,16 +1,18 @@
 AE2130-II Low-speed wind tunnel test, group 6
 
-Open main.pdf for the compiled report. It has 38 pages under the course
-counting rules, including references, and 44 pages in all.
+The tracked main.pdf is the previous compiled snapshot. Compile main.tex
+for the current roster and the sections reserved for outstanding results.
 
 Compile main.tex from this directory using build.cmd (requires pdflatex).
 The project also compiles using Tectonic or the Codex LaTeX editor.
 For Overleaf, upload the source ZIP as a project and choose main.tex.
 All figures used by LaTeX are bundled in figures/.
 
-Edit cover fields in personal-details.tex. The supervisor and delivery date
-were intentionally left blank. The cover is the project's LaTeX adaptation
-of the Brightspace form.
+Place the completed standard Brightspace form beside main.tex as
+frontpage.pdf to use it as the cover. Otherwise the LaTeX cover uses the
+group roster in personal-details.tex. The delivery date and unconfirmed
+student details are blank. Fill in the contribution table in
+sections/contributions.tex.
 
 The supporting-data directory contains the run-level CSVs behind the
 results and tables. The rebuild script build_figures.py works from this
