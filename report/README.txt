@@ -1,7 +1,7 @@
 AE2130-II Low-speed wind tunnel test, group 6
 
-The tracked main.pdf is the previous compiled snapshot. Compile main.tex
-for the current roster and the sections reserved for outstanding results.
+Open main.pdf for the current compiled report. The 39-page body includes
+references. The complete PDF has 46 pages.
 
 Compile main.tex from this directory using build.cmd (requires pdflatex).
 The project also compiles using Tectonic or the Codex LaTeX editor.
