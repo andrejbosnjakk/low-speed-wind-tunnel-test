@@ -1,7 +1,6 @@
 \documentclass[11pt,a4paper]{report}
 \usepackage[T1]{fontenc}
-\usepackage[utf8]{inputenc}
-\usepackage[margin=25mm]{geometry}
+\usepackage[left=20mm,right=20mm,top=21mm,bottom=21mm]{geometry}
 \usepackage{lmodern}
 \usepackage{graphicx}
 \usepackage{booktabs}
@@ -10,16 +9,48 @@
 \usepackage{siunitx}
 \usepackage[hidelinks]{hyperref}
 \usepackage{microtype}
-\graphicspath{{../data/processed/analysis/figures/}}
+\graphicspath{{figures/}}
+\setcounter{tocdepth}{1}
+\setcounter{secnumdepth}{2}
+\setlength{\emergencystretch}{2em}
+\setlength{\textfloatsep}{14pt plus 3pt minus 4pt}
+\setlength{\floatsep}{12pt plus 3pt minus 4pt}
+\setlength{\intextsep}{11pt plus 3pt minus 3pt}
+\renewcommand{\topfraction}{.84}
+\renewcommand{\bottomfraction}{.72}
+\renewcommand{\textfraction}{.12}
+\renewcommand{\floatpagefraction}{.65}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{4}
+\makeatletter
+\renewcommand{\@makechapterhead}[1]{%
+  \vspace*{12pt}%
+  {\parindent\z@\raggedright\normalfont
+   \small\bfseries\@chapapp\space\thechapter\par\nobreak
+   \vskip 4pt
+   \LARGE\bfseries #1\par\nobreak\vskip 19pt}}
+\renewcommand{\@makeschapterhead}[1]{%
+  \vspace*{12pt}%
+  {\parindent\z@\raggedright\normalfont
+   \LARGE\bfseries #1\par\nobreak\vskip 19pt}}
+\makeatother
+\newcommand{\reportfigure}[4]{%
+  \begin{figure}[htbp]
+  \centering
+  \includegraphics[width=#2\linewidth,height=.54\textheight,keepaspectratio]{#1.pdf}
+  \caption{#3}\label{#4}
+  \end{figure}%
+}
 \input{personal-details}
 \begin{document}
+\hypersetup{pageanchor=false}
 \begin{titlepage}
 \centering
 {\Large Delft University of Technology\par}
 \vspace{4mm}
 {\large Faculty of Aerospace Engineering\par}
 \vspace{30mm}
-{\Huge Wind tunnel test\par}
+{\Huge Low-speed wind tunnel test\par}
 \vspace{5mm}
 {\Large AE2130-II\par}
 \vspace{3mm}
@@ -34,7 +65,7 @@ Assistant / supervisor: & \SupervisorName
 \vspace{18mm}
 
 \small
-\begin{tabular}{@{}p{46mm}lp{58mm}@{}}
+\begin{tabular}{@{}p{55mm}lp{61mm}@{}}
 \toprule
 Name & Student number & Email address \\
 \midrule
@@ -48,6 +79,7 @@ By: & \rule{45mm}{0.4pt}
 \end{tabular}
 \end{titlepage}
 \pagenumbering{roman}
+\hypersetup{pageanchor=true}
 \chapter*{Summary}
 \addcontentsline{toc}{chapter}{Summary}
 \input{sections/summary}
@@ -61,44 +93,19 @@ By: & \rule{45mm}{0.4pt}
 \chapter{Introduction}
 \input{sections/introduction}
 \chapter{Methodology}
-\section{Wind tunnel}
-\section{2D and 3D models}
-\section{Measurement techniques}
-\subsection{Pressure taps}
-\subsection{Wake rake}
-\subsection{Force balance}
-\subsection{Stethoscope}
-\subsection{Tufts}
-\section{Reference wind tunnel speed}
-\section{Wind tunnel corrections}
-\subsection{Model blockage}
-\subsection{Wake blockage}
-\subsection{Lift interference}
-\section{Numerical methods}
-\subsection{XFOIL}
-\subsection{XFLR5 or AVL}
 \input{sections/methodology}
 \chapter{Experimental results}
-\section{Ambient conditions and reference speed}
-\section{2D airfoil}
-\subsection{Flow near the aerofoil surface}
-\subsection{Wake flow analysis}
-\subsection{Aerodynamic forces}
-\subsection{Wind tunnel corrections}
-\section{3D wing}
 \input{sections/experimental-results}
 \chapter{Numerical results}
-\section{2D aerofoil}
-\section{3D finite wing}
 \input{sections/numerical-results}
 \chapter{Discussion}
-\section{Flow regimes}
-\section{Effect of viscosity}
 \input{sections/discussion}
 \chapter{Conclusions}
 \input{sections/conclusions}
-\chapter*{References}
+\clearpage
+\phantomsection
 \addcontentsline{toc}{chapter}{References}
+\renewcommand{\bibname}{References}
 \input{sections/references}
 \appendix
 \input{sections/appendix}

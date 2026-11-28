@@ -1,0 +1,149 @@
+\section{Two-dimensional airfoil}
+The viscous section polar gives a lift slope of \(6.077\,\mathrm{rad^{-1}}\) over the same five angles used for the experimental fit, about \(15\%\) higher than the measured \(5.289\,\mathrm{rad^{-1}}\). The numerical \(C_l\) peaks at 1.191 and \(11.25^\circ\), about \(16\%\) higher and \(2.75^\circ\) earlier than the measured increasing-sweep peak. Figure~\ref{fig:section-comparison} shows a drag rise near the numerical peak. At \(4^\circ\) the computed drag is close to the wake value (0.0116 versus 0.0103), but at \(12^\circ\) the polar gives 0.0622 versus 0.0359 from the wake. The latter run is flagged for wake coverage. At \(4^\circ\) the computed moment is \(-0.0373\), close to the measured \(-0.0349\). At \(12^\circ\) the values diverge to \(+0.0023\) and \(-0.0074\), respectively.
+
+\reportfigure{section-comparison}{.99}{Section coefficients from the experiment (mean \(Re=1.65\times10^5\)) and viscous XFOIL at \(Re=170{,}000\), \(M=0.05\), and \(N_{\rm crit}=9\). Measured drag is wake-derived and moment is pressure-derived.}{fig:section-comparison}
+
+At \(4^\circ\), both computed pressure distributions reproduce the general suction and recovery pattern (Fig.~\ref{fig:cp-solver}). The sampled upper-surface minima are \(C_p=-1.255\) for the viscous solution and \(-1.319\) for the inviscid result, compared with \(-0.907\) at the measured tap positions. The numerical distributions are more densely sampled, so the peak difference includes resolution effects. The supplied numerical distribution is at \(4^\circ\). The near-stall comparison is limited to the integrated polar.
+
+\reportfigure{cp-solver}{.83}{Upper and lower \(C_p\) at \(4^\circ\). The measured run has \(Re=166{,}994\). Both calculated curves have \(Re=170{,}000\).}{fig:cp-solver}
+
+\subsection{Coefficient residuals across the section sweep}
+Residuals use solver minus experiment at a matched angle. Table~\ref{tab:residual-count} gives the overlap and error magnitudes for both models. These are discrepancies between the sampled calculations and measurements. They are not estimates of instrument uncertainty and the two branches do not span the same set of angles. The calculation does not fill missing solver points with interpolation in this table.
+
+\begin{table}[htbp]
+\centering
+\caption{Root-mean-square coefficient differences at identical sampled incidence and within \(5\%\) of the solver Reynolds number. Section drag is from the wake and section moment from pressure.}
+\label{tab:residual-count}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Model & Sweep & Pairs & Lift & Drag & Moment \\
+\midrule
+Section & Increasing & 16 & 0.1248 & 0.01211 & 0.02742\\
+Section & Decreasing & 18 & 0.1426 & 0.01674 & 0.01088\\
+Section & Turnaround & 2 & 0.0784 & 0.01484 & 0.05069\\
+Wing & Increasing & 10 & 0.0469 & 0.00185 & \\
+Wing & Decreasing & 2 & 0.0665 & 0.00460 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In the seven increasing-sweep section matches up to \(8^\circ\), the mean signed lift difference is \(+0.101\) and the mean signed drag difference is \(+0.00311\). Figure~\ref{fig:section-residual} shows that these are structured departures with incidence. An apparent zero-lift offset also contributes. From the common five angles, the viscous fit gives \(\alpha_0=-2.20^\circ\) against the measured \(-1.57^\circ\). Together with the larger modeled slope, this produces a positive lift difference through the moderate positive angles. The bias therefore cannot be described by a single gain correction alone.
+
+The moment residual changes sign through the measured angle range. At \(4^\circ\) its magnitude is about \(0.0024\), despite the sizable difference in lift. A quarter-chord moment weights the pressure difference by lever arm. Errors in pressure upstream and downstream of quarter chord can offset in moment while their lift contributions reinforce. The separate residuals are consequently more informative than a single assessment of overall solver agreement.
+
+\reportfigure{diagnostic-section-residual}{.92}{Signed section coefficient differences at matching incidence. At angles where the rake edge criterion is exceeded, the drag residual includes uncertainty in experimental wake coverage.}{fig:section-residual}
+
+\subsection{Pressure discrepancies at the tap locations}
+The peak suction comparison uses samples on different grids. For a comparison on the same coordinates, each numerical curve was interpolated to the measured taps of the corresponding surface. The residual statistics in Table~\ref{tab:cp-residual} are unweighted across taps. This emphasizes the more closely spaced nose region and should be distinguished from a chordwise integral of error. Figure~\ref{fig:cp-residual} preserves the position and sign of each discrepancy.
+
+\begin{table}[htbp]
+\centering
+\caption{Signed mean and root-mean-square \(C_p\) residuals at measured tap coordinates at \(4^\circ\).}
+\label{tab:cp-residual}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Surface & Solver & Locations & Mean & RMS \\
+\midrule
+Upper & Viscous &25&\(-0.105\)&0.220\\
+Upper & Inviscid&25&\(-0.103\)&0.250\\
+Lower & Viscous &24&\( 0.074\)&0.122\\
+Lower & Inviscid&24&\( 0.084\)&0.148\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The negative upper-surface means indicate stronger solver suction on average at the sampled coordinates. The positive lower-surface means tend to increase the predicted lower-minus-upper pressure difference. Both tendencies are consistent with the modeled lift excess, from \(0.516\) measured to \(0.658\) computed. The viscous calculation reduces the root-mean-square discrepancy on both sides for this incidence. The simple means change less than the root-mean-square values, indicating that introducing viscosity changes the distribution and size of local differences more than it removes the overall pressure bias.
+
+\reportfigure{diagnostic-cp-residual}{.94}{Predicted minus measured section pressure at the actual tap coordinates at \(4^\circ\). Piecewise-linear interpolation is carried out within each solver trace.}{fig:cp-residual}
+
+\subsection{Predicted transition and pressure-drag growth}
+The corrected viscous section polar also supplies the solver's upper and lower transition coordinates. Figure~\ref{fig:section-transition} and Table~\ref{tab:transition-prediction} report them as modeled quantities. The solver input specifies a trip position at \(x/c=1.000\) on both sides. In this output a reported upper or lower transition coordinate of \(1.000\) gives no upstream transition location. The number describes the end of the modeled chord, so it should not be read as experimental evidence of a transition event at a physical tap.
+
+\reportfigure{diagnostic-section-transition}{.94}{Transition coordinates and drag components from the viscous SD6060 XFOIL polar at \(Re=170{,}000\), \(M=0.05\), and \(N_{\rm crit}=9\). The vertical marker at \(11.25^\circ\) indicates the solver's sampled lift peak. The drag remainder is total less the exported pressure component.}{fig:section-transition}
+
+\begin{table}[htbp]
+\centering
+\caption{Selected viscous section predictions. Transition coordinates and pressure drag are taken from the corrected solver export.}
+\label{tab:transition-prediction}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+\(\alpha\) (deg)& Upper \(x_{\rm tr}/c\)& Lower \(x_{\rm tr}/c\)& Modeled \(C_{d,p}\)& Modeled \(C_d\)\\
+\midrule
+0 &0.8280&1.000&0.00537&0.01129\\
+4 &0.6420&1.000&0.00530&0.01160\\
+6 &0.4064&1.000&0.00638&0.01301\\
+8 &0.0635&1.000&0.01332&0.02164\\
+10&0.0387&1.000&0.02702&0.03467\\
+11.25&0.0352&1.000&0.04516&0.05143\\
+14&0.0428&1.000&0.11440&0.11795\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The predicted upper-surface position moves from \(0.642c\) at \(4^\circ\) to \(0.406c\) at \(6^\circ\), then forward to \(0.064c\) at \(8^\circ\). Increased suction and the adverse recovery at higher incidence change the boundary layer and its susceptibility to amplification. As the upper transition coordinate moves forward, the exported pressure component grows from about \(0.0053\) at \(4^\circ\) to \(0.0270\) at \(10^\circ\). Around the numerical lift peak it accounts for most of the predicted drag. At \(14^\circ\) it is about \(97\%\) of the numerical total. This qualitative pressure-drag growth is consistent with substantial viscous flow changes. Neither the transition position nor the drag partition alone identifies where the separated flow begins.
+
+Figure~\ref{fig:loading} shows that the experimental normal loading is already forward-biased at \(10^\circ\), and the measured wake deficit and total drag increase strongly thereafter. The modeled transition trend is a possible explanation for changes in the sectional boundary layer in this range. The available measured \(C_p\) and wake profiles do not validate it at a particular chordwise position. Any later comparison with the 2D tuft or stethoscope records should use the corresponding incidence and sweep, and distinguish the onset of visible separation from the onset of transition.
+
+\subsection{Sensitivity to the Reynolds-number matching rule}
+The nominal \(5\%\) matching tolerance admits a wider Reynolds-number range where the tunnel was running more slowly. To check the effect of this choice, the increasing-sweep residuals were recomputed with \(2\%\) and \(3\%\) tolerances at the same exact-angle requirement. Only the set of included records changes. None of the simulated coefficients are interpolated in Reynolds number. Table~\ref{tab:re-matching} reports the resulting comparison.
+
+\begin{table}[htbp]
+\centering
+\caption{Sensitivity of the increasing-sweep comparison to the allowed relative Reynolds-number difference from the solver. RMS values use the records retained at each tolerance.}
+\label{tab:re-matching}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Model & Allowed difference (\%) & Pairs & Lift RMS & Drag RMS\\
+\midrule
+Section & 2 & 5 & 0.1166 & 0.00268\\
+Section & 3 & 10 & 0.1243 & 0.01409\\
+Section & 5 & 16 & 0.1248 & 0.01211\\
+Wing & 2 & 10 & 0.0469 & 0.00185\\
+Wing & 3 & 10 & 0.0469 & 0.00185\\
+Wing & 5 & 10 & 0.0469 & 0.00185\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At the \(2\%\) tolerance the section comparisons are limited to five angles between \(-4^\circ\) and \(6^\circ\). The lift discrepancy remains, with an RMS of \(0.117\). The lower drag RMS comes from a smaller set at low incidence, before the rise in both wake drag and numerical pressure drag. The \(3\%\) comparison reaches \(13^\circ\), where modeled drag is already high. The \(5\%\) comparison additionally includes several post-peak angles, which changes the residual average again. The tolerances are selection rules, so the change in RMS cannot be interpreted as the physical effect of a modest Reynolds-number change. In the wing all ten increasing records in the numerical overlap already fall within \(2\%\). The smaller wing coefficient errors are therefore insensitive to this choice over the measured comparison grid.
+
+\section{Finite wing}
+The LLT slope is \(4.494\,\mathrm{rad^{-1}}\), \(5.5\%\) above the balance result. The lift and total-drag curves follow the measured trends over the shared range (Figs.~\ref{fig:wing-lift} and \ref{fig:wing-drag}). For ten exact-angle increasing-sweep matches within the Reynolds tolerance, the root-mean-square differences in \(C_L\) and \(C_D\) are \(0.047\) and \(0.00185\). The final LLT point is at \(13.4^\circ\), with \(C_L=1.057\) and lift still increasing. The simulation ends before the measured peak and the subsequent drag rise.
+
+\reportfigure{overlay_3d_cl_alpha}{.82}{Wing lift with section measurements for context. LLT uses the mirrored rectangular geometry on the experimental reference-area basis. The analytical slope references are restricted to low incidence.}{fig:wing-lift}
+\reportfigure{overlay_3d_drag_polar}{.82}{Measured wing drag polar and total drag predicted by viscous LLT at estimated \(Re=1.68\times10^5\). Section measurements are included for context.}{fig:wing-drag}
+
+\begin{table}[htbp]
+\centering
+\caption{Matched wing values on the increasing sweep. The test-induced contribution is inferred using \(\delta=\tau\).}
+\label{tab:wing-comparison}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{\(C_L\)} & \multicolumn{2}{c}{\(C_D\)} & \multicolumn{2}{c}{\(C_{Di}\)}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+\(\alpha\) (deg) & Test & LLT & Test & LLT & Inferred & LLT\\
+\midrule
+4 &0.4285&0.4800&0.02727&0.02603&0.00840&0.01463\\
+10&0.8500&0.8716&0.06409&0.06540&0.03307&0.04858\\
+12&0.9367&0.9817&0.08370&0.08649&0.04015&0.06186\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+LLT predicts greater induced drag than the \(\delta=\tau\) estimate at the matched angles in Table~\ref{tab:wing-comparison}. The difference remains on a common \(C_L\) basis (Fig.~\ref{fig:wing-induced}). At \(C_L=0.85\) the slope-based curve gives \(C_{Di}=0.0331\), while interpolation of the LLT export gives about \(0.046\). Agreement in total drag does not validate either induced-drag partition because the balance cannot measure that contribution separately.
+
+\reportfigure{overlay_3d_cdi_cl}{.80}{Induced drag on a common \(C_L\) basis. The experimental curve uses the provisional \(\delta=\tau\) estimate.}{fig:wing-induced}
+
+\subsection{Wing residuals and the reference-area assumption}
+The signed mean of the ten increasing-sweep wing matches is \(+0.0395\) in \(C_L\) and \(+0.00011\) in \(C_D\). A near-zero mean in drag masks discrepancies of both signs (Fig.~\ref{fig:wing-residual}). The more representative drag RMS is \(0.00185\). The lift fit provides a second diagnostic. Its zero-lift intercept is \(-2.11^\circ\) for LLT and \(-1.75^\circ\) for the balance. Along with the larger LLT slope, that shift contributes to the lift excess at positive incidence. The two matched decreasing-sweep points lie at \(12^\circ\) and \(13^\circ\), so they give limited information about variation with flow history.
+
+\reportfigure{diagnostic-wing-residual}{.94}{Signed wing coefficient differences at matching angles and within the Reynolds tolerance. The end of the solver sweep limits the decreasing-incidence comparison to two points.}{fig:wing-residual}
+
+The assumed solver area factor affects the lift slope proportionally and does not shift the zero-lift angle. Without the \(1.00844\) conversion the fitted solver slope would be \(4.456\,\mathrm{rad^{-1}}\). This is still about \(4.6\%\) above the measurement, compared with \(5.5\%\) after the conversion. The positive lift bias is therefore robust to this small normalization choice. If the solver polar used an overridden area, the change would be in the coefficient scaling, while the physical geometry and input Reynolds-number estimate would remain separate issues.
+
+\subsection{Partition of total drag}
+At \(4^\circ\), the solver gives \(C_{Di}=0.01463\) and a remainder of \(0.01141\), whereas the provisional measured partition gives \(0.00840\) and \(0.01886\). The induced term is about \(0.0062\) higher in LLT, offset by a remainder about \(0.0075\) lower. The total predictions differ by only \(0.0012\) in magnitude. This cancellation continues near \(12^\circ\), where the modeled induced term is \(0.06186\) against \(0.04015\) inferred, and the modeled remainder is \(0.02462\) against \(0.04355\) inferred. Agreement in total drag is compatible with a substantial difference in the individual terms.
+
+\reportfigure{diagnostic-drag-partition}{.95}{Induced drag and drag remainder versus incidence on the common sweep range. Test partition values depend on \(\delta=\tau\), and LLT values come from the solver export.}{fig:drag-partition}
+
+The test partition in Fig.~\ref{fig:drag-partition} uses the same constant \(\delta\) throughout. This is least defensible close to stall, where effective loading and separation may change across the span. The figure ends within the solver overlap and shows the calculation requested in the practical. A consequence of the negative \(\tau\) is that the partition assigns less induced drag than the elliptic result at any nonzero measured \(C_L\). This is a consequence of the fitted slope relation and the equality assumption, and does not constitute a measured sub-elliptic induced drag.

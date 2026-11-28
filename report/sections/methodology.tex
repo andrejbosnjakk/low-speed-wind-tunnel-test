@@ -1,0 +1,122 @@
+\section{Wind tunnel and models}
+The tests used TU Delft's atmospheric Small Low Turbulence tunnel. Its closed test section is \(0.90\) m wide, \(0.60\) m high and \(1.80\) m long, downstream of an \(11{:}1\) contraction \cite{manual}. In the nominally 2D arrangement the end walls suppress spanwise flow. In the 3D arrangement the isolated half-wing is mounted at a reflection plate and has a free tip. The model uses the cambered SD6060 section. The measured wing reference geometry and the idealized solver geometry are given in Table~\ref{tab:geometry}.
+
+\begin{table}[htbp]
+\centering
+\caption{Full-wing reference geometry. The half-wing span measured from the reflection plane is \(0.4169\,\mathrm{m}\).}
+\label{tab:geometry}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Quantity & Test reference & XFLR5 rectangle \\
+\midrule
+Chord \(c\) (m) & 0.1600 & 0.1600 \\
+Full span \(b\) (m) & 0.8338 & 0.8338 \\
+Full area \(S\) (\(\mathrm{m^2}\)) & 0.132292 & 0.133408 \\
+Aspect ratio \(b^2/S\) & 5.255 & 5.211 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Reference geometry and the two-dimensional approximation}
+The end walls in the sectional arrangement constrain crossflow so the measured pressures can be reduced to forces per unit span. That reduction presumes the measured section represents the flow between the walls. End-wall boundary layers and junction effects may still influence the result, and a blockage correction addresses only part of the difference from free air. In the wing arrangement, the reflection plane provides the symmetry condition at the root while the free tip permits a spanwise change in circulation and a trailing vortex system. The wall and support of the physical rig remain additional influences absent from the isolated solver geometry.
+
+The test geometry and force scaling in Table~\ref{tab:geometry} are a consistent pair. Write the half-wing area as \(S/2=0.066146\,\mathrm{m^2}\) and its lift as \(L_\mathrm{half}\). Then
+\begin{equation}
+ C_L=\frac{2L_\mathrm{half}}{q_\infty S}=\frac{L_\mathrm{half}}{q_\infty(S/2)}.
+\end{equation}
+The same relation holds for drag. The first form gives a useful full-wing-equivalent force in newtons. The span for aspect ratio is still \(b=2(0.4169)=0.8338\,\mathrm m\). Inserting the half-span and half-area in \(b^2/S\) would give \(AR=2.628\), whereas the mirrored wing gives \(AR=5.255\). This distinction affects the efficiency calculation even when the load coefficients are unchanged. The ideal rectangle gives \(S=bc=0.133408\,\mathrm{m^2}\) and \(AR=5.211\). Its slightly different area changes the reference coefficient scale while the ideal geometry also changes the loading distribution the solver calculates.
+
+\section{Measurement techniques}
+\paragraph{Pressure taps.}
+An electronic scanner recorded chordwise upper- and lower-surface pressures. The channel locations came from the supplied course pressure-coordinate workbook \cite{coordinates}. All tap and rake channels were treated on the common scanner datum. Pressure coefficients were interpolated linearly between successive locations and integrated on a closed contour using the measured \(x/c\) and \(z/c\).
+
+\paragraph{Wake rake.}
+Pitot and static pressures downstream give the local wake speed. Static pressure at total-pressure probe positions is interpolated between the static ports. The integration uses the shared range \(43.5\le y\le175.5\) mm. A run is flagged when either endpoint velocity differs from \(U_\infty\) by more than \(2\%\). This test screens for incomplete coverage or a displaced local baseline and cannot distinguish those effects by itself.
+
+\paragraph{Force balance.}
+The manual describes an external three-component balance for lift, drag and pitching moment \cite{manual}. The export channels \(F_y\) and \(F_x\) were interpreted as upward lift and positive drag in wind axes. The recorded loads were used without an additional zero, support or turntable correction because a separate correction record was unavailable. The supplied data did not establish the units, sign or reference point of \(F_z\). Forces on the full wing were inferred by doubling the measured half-wing loads, then dividing by \(q_\infty S\) using the full area.
+
+\paragraph{Stethoscope and tufts.}
+A surface probe and stethoscope can detect a qualitative change in boundary-layer noise, which helps locate transition. Near-wall tufts align with steady local flow and can deflect or reverse in disturbed or separated regions. A still photograph samples a single instant and a limited part of the wing. The available 3D photographs support a qualitative comparison. A measured transition location requires an observation log or an equivalent diagnostic.
+
+\subsection{Spatial sampling and channel assignment}
+The workbook maps 49 pressure taps to the section contour. The reduction assigns 25 points to the upper trace and 24 to the lower trace. Five points on each trace lie at \(x/c\leq0.10\). The largest interval is about \(0.092c\) on the upper trace and \(0.135c\) on the lower trace. The tap distribution in Fig.~\ref{fig:tap-layout} is concentrated around the nose to capture the rapid pressure change there. Measured extrema describe discrete tap positions. A narrow peak can lie between taps, and piecewise-linear integration cannot resolve every local feature of the pressure recovery.
+
+\reportfigure{diagnostic-tap-layout}{.95}{Pressure-tap locations from the course workbook. The upper panel shows the contour with an exaggerated vertical scale. The lower panel shows the chordwise spacing independently of section thickness.}{fig:tap-layout}
+
+Surface pressures come from P001--P049. The total-pressure rake channels are P050--P096, and the static rake channels are P098--P109. P097 supplies the test-section total reference and P110 is the occupied-section static comparison. The rake registers 47 total and 12 static locations. The two pressure sets are mapped by piecewise-linear interpolation to 48 distinct coordinates in the shared range. Treating both sets as a single grid of identical probes would mismatch their coordinates and distort the local dynamic pressure.
+
+The 2D programme contains 17 increasing records, two turnaround records, and 20 decreasing records. The 3D programme contains 20 increasing and 11 decreasing records. The wing was raised to \(17^\circ\) and then sampled back to \(12^\circ\). The branch designation retains the order of the experiment at shared angles. The turnaround records were retained for traceability and excluded from the branch fits.
+
+\section{Reference wind tunnel speed}
+The log temperature was converted to kelvin. Absolute ambient pressure was used for density. Viscosity follows Sutherland's law \cite{sutherland,instructions}:
+\begin{equation}
+ \rho=\frac{p_{\rm atm}}{R_{\rm air}T},\qquad
+ \mu=\mu_0\left(\frac{T}{T_0}\right)^{3/2}
+ \frac{T_0+S_\mu}{T+S_\mu},
+\end{equation}
+where \(R_{\rm air}\simeq287.05\,\mathrm{J\,kg^{-1}\,K^{-1}}\), \(\mu_0=1.716\times10^{-5}\,\mathrm{Pa\,s}\), \(T_0=273.15\,\mathrm K\), and \(S_\mu=110.4\,\mathrm K\). The calibration (with pressures in pascals), test-section total-pressure reference and Bernoulli relation give
+\begin{align}
+ q_\infty &= 0.211804+1.928442\,\Delta P_b+1.879374\times10^{-4}(\Delta P_b)^2,\\
+ p_\infty &= p_{t,\infty}-q_\infty,\qquad
+ U_\infty=\sqrt{2q_\infty/\rho},\qquad Re=\rho U_\infty c/\mu.
+\end{align}
+This uses the empty-tunnel calibration of the settling-chamber-to-contraction pressure difference \cite{instructions}. The comparison with the occupied-section static tap is carried out on the scanner datum.
+
+\section{Pressure and wake reductions}
+The surface coefficient was obtained from \(C_p=(p-p_\infty)/q_\infty\). With \(X=x/c\), \(Z=z/c\), and a counterclockwise contour,
+\begin{align}
+ C_a&=-\oint C_p\,dZ, & C_n&=\oint C_p\,dX,\\
+ C_l&=C_n\cos\alpha-C_a\sin\alpha,&
+ C_d&=C_a\cos\alpha+C_n\sin\alpha,\\
+ C_{m,c/4}&=-\oint C_p\big[(X-0.25)\,dX+Z\,dZ\big],&
+ \frac{x_{cp}}{c}&=0.25-\frac{C_{m,c/4}}{C_n}.
+\end{align}
+The pressure-only drag includes the pressure component on the surface. The moment is nose-up positive, and the centre of pressure is the intersection of the pressure-resultant line of action with the chord. The result is ill-conditioned near \(C_n=0\). Section forces are obtained as \(L'=q_\infty c C_l\), \(D'=q_\infty c C_d\), and \(M'=q_\infty c^2C_{m,c/4}\).
+
+For the wake reduction, \(U(y)=\sqrt{2(p_t-p_s)/\rho}\) and
+\begin{equation}
+ D'_{\rm wake} =
+ \rho\int U(U_\infty-U)\,dy+\int(p_\infty-p_s)\,dy,\qquad
+ C_{d,\rm wake}=\frac{D'_{\rm wake}}{q_\infty c}.
+\end{equation}
+The second term accounts for incomplete static-pressure recovery. The normal-stress contribution \(-\rho\int\overline{u'^2}\,dy\) was omitted because the rake gives no resolved fluctuation variance \cite{instructions}. A second lift estimate combines pressure-derived \(C_n\) with wake drag as \(C_l=C_n/\cos\alpha-C_{d,\rm wake}\tan\alpha\).
+
+\subsection{Integration and reference-pressure sensitivity}
+With the calibrated reference, \(C_p=1+(p-p_{t,\infty})/q_\infty\). The arbitrary datum of a scanner cancels when the taps and total reference share it. A uniform shift in \(p_\infty\) at unchanged \(q_\infty\) adds a constant to every \(C_p\). On a closed contour that offset makes no contribution to either force, since \(\oint dX=\oint dZ=0\). It also makes no moment contribution because \((X-0.25)dX+Z\,dZ\) is a total differential. An offset affecting selected ports, or an error in \(q_\infty\), does not have this cancellation.
+
+Wake drag is directly sensitive to the static reference. A constant shift in \(p_\infty\) changes the static-pressure integral by the pressure shift times the integration width. For example, replacing \(p_\infty=11.564\,\mathrm{Pa}\) at \(4^\circ\) with the occupied-section reading of \(0.020\,\mathrm{Pa}\), while holding all other inputs fixed, shifts the wake drag coefficient by
+\begin{equation}
+ \Delta C_{d,\rm wake}
+ =\frac{(-11.544\,\mathrm{Pa})(0.132\,\mathrm m)}
+ {(151.676\,\mathrm{Pa})(0.160\,\mathrm m)} \simeq -0.0628.
+\end{equation}
+The change is much larger than the measured drag at this angle, illustrating why substituting the occupied-section reading would require independent validation of that pressure as a free-stream reference.
+
+\section{Wind tunnel corrections}
+Solid blockage and wake blockage increase the local flow speed relative to the unconfined case. Lift interference changes the induced velocity field near the model as a result of the walls. The lecture's first-order equations \cite{lecture} were evaluated with \(\epsilon_{\rm sb}=\lambda\sigma\), \(\lambda=0.264\), \(\epsilon_{\rm wk}=c C_{d,\rm wake}/(2H)\). The scenario uses \(\sigma=(\pi^2/48)(c/H)^2\), a dimensionless interpretation of the slide's printed denominator \(48H\). The calculation applies
+\begin{align}
+ \frac{\Delta C_l}{C_l}&=-2(\epsilon_{\rm sb}+\epsilon_{\rm wk})-\sigma,\\
+ \frac{\Delta C_d}{C_d}&=-2(\epsilon_{\rm sb}+\epsilon_{\rm wk})-\epsilon_{\rm sb}.
+\end{align}
+The explicit \(-\sigma\) term is lift interference in this formulation. Confirmation of the intended expression for \(\sigma\) was unavailable, so raw coefficients remain the primary results. No moment, incidence or 3D correction is inferred.
+
+\section{Numerical methods}
+XFOIL, as used through XFLR5, solves the inviscid external flow with a two-dimensional panel method. Its viscous mode couples the external flow to integral boundary-layer and wake models and uses an amplification criterion for transition \cite{xfoil}. The section polar was run at \(Re=170{,}000\), \(M=0.05\) and \(N_{\rm crit}=9\). The supplied pressure exports provide viscous and inviscid curves at \(4^\circ\), at the same reference \(Re\). The inviscid result provides an external-flow baseline without boundary-layer displacement, shear or viscous separation.
+
+The wing calculation used XFLR5's viscous LLT option at \(16\,\mathrm{m\,s^{-1}}\). It couples circulation and downwash across the span with sectional viscous polar data. The wing editor confirms a symmetric rectangular model with zero sweep, twist and dihedral. For the comparison the coefficients from XFLR5 were multiplied by \(0.133408/0.132292=1.00844\), assuming the rectangular planform supplied the polar reference area. The polar's custom-area setting was unavailable. Its chord \(Re\simeq167{,}800\) was estimated at the solver speed from mean wing-test air properties. The exported sweep reaches \(13.4^\circ\).
+
+The two right-side section stations are \(y=0\) and \(y=0.4169\,\mathrm m\), with SD6060 and \(c=0.160\,\mathrm m\) at both. The longitudinal offset, dihedral, and twist are zero at both stations. XFLR5 mirrors the right side about the root plane. Figure~\ref{fig:xflr-inputs} records the intended values and Fig.~\ref{fig:xflr-editor} shows the corresponding Wing Edition screen. The editor rounds the tip coordinate to \(0.417\,\mathrm m\) and the span display to \(0.83\,\mathrm m\). Its displayed \(AR=5.21\) agrees with the unrounded rectangular calculation in Table~\ref{tab:geometry}. The wing editor establishes the geometry of the solver model. The polar setup would be required to establish whether a custom reference area or moment reference was used.
+
+\subsection{Physical comparison between the methods}
+The viscous section sweep yields integrated coefficients. The paired \(4^\circ\) pressure exports allow a complementary examination of the chordwise distribution. The viscous calculation represents displacement, shear and wake loss through integral boundary-layer models. The inviscid pressure solution isolates the sectional loading from external potential flow and the trailing-edge condition. It provides a baseline at moderate incidence. The convergence of a polar point does not establish that the calculated separated flow is accurate.
+
+The wing lifting-line solution uses sectional properties at the local effective angle and supplies total and induced drag. The balance measures only total drag. The difference \(C_D-C_{Di}\) is therefore interpreted as a remainder conditional on the inferred \(C_{Di}\). Comparing the remainder with the solver is useful for understanding how close total-drag predictions can coexist with different drag partitions.
+
+\subsection{Separating the comparison variables}
+The section coefficient comparison uses sectional quantities per unit span. The finite-wing comparison uses full-wing forces and projected planform area. Although both use the same chord, their lift slopes describe different flow systems. The wing can be compared with the section at a common angle to show the effect of the span on the response to incidence. It can also be compared at a common lift coefficient to show the extra drag incurred for the same nondimensional lift. An equal-lift comparison demands interpolation within a single monotone branch of the section sweep. The apparent drag excess depends on that choice of branch. It is not a direct measurement of vortex drag.
+
+The different solvers also provide different outputs. The section calculation yields a single integrated viscous polar and paired viscous and inviscid pressure distributions at one incidence. The wing calculation yields an induced term but no comparable measured partition. Accordingly, the pressure distributions are compared on the actual tap grid, integrated coefficients are compared at exactly matched measured angles, and the induced term is evaluated against the model-dependent estimate from the lift slopes. These choices avoid treating interpolation between measured stall points as a new observation or comparing a theoretical pressure drag term with the measured total drag.
+
+\section{Fitting and comparison}
+The lift fits use least squares on the five increasing-sweep points from \(-2^\circ\) to \(6^\circ\). At matched incidences the numerical difference calculations require a chord Reynolds number within \(5\%\) of the solver export. The reported lift-slope errors are regression standard errors. The records do not establish the calibration, tare, alignment or pressure uncertainty needed for a complete measurement uncertainty budget.
