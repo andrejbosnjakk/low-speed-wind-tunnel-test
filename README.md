@@ -1,66 +1,107 @@
-# AE2130-II Low-Speed Wind Tunnel Test: 3D wing
+# AE2130-II Low-Speed Wind Tunnel Test, group 6
 
-Our group covers the **3D wing**: experiment (§3.3), numerics (§4.2) and the 3D parts of methodology (§2).
-Report due **3 weeks after the test date**, one report per group, max 40 pages body.
+Shared repository for the whole group: the 2D airfoil test, the 3D wing test, the numerical simulations and the report. The measurements were taken on 27 November 2026 in the TU Delft low-speed tunnel (SLT) on an SD6060 model. The report is due 3 weeks after the test date: one report per group, 40 pages maximum for the body.
 
-## Model geometry
+The compiled report is in [`report/main.pdf`](report/main.pdf).
 
-The dimensions and reference areas come from the *AE2130-II Low-Speed Wind Tunnel Test manual*, v1.6, Figure 3.2, page 23.
+## Repository layout
 
-| Quantity | Value | Source or calculation |
+| Folder | Contents |
+|---|---|
+| `airfoil/` | `sd6060.dat` coordinates, used by XFOIL, XFLR5 and AVL |
+| `data/raw/acquisition/2d/`, `3d/` | Original tunnel exports (`raw_2D_data.txt`, `raw_3D_data.txt`). Never edit these. |
+| `data/raw/3d/` | Analysis input CSVs for **both** 2D and 3D: `runs.csv`, `surface.csv`, `wake.csv`, `balance.csv`, `numerical_polar.csv`, `numerical_cp.csv` |
+| `data/templates/` | Empty CSV templates with the required headers |
+| `data/processed/` | Pipeline output (figures and tables). Generated locally and not committed. |
+| `scripts/` | Python analysis package (`windtunnel/`), config, tests, docs and Windows helper scripts |
+| `xflr5/polars/` | XFLR5 project (`windtunnel.xfl`), foil polars at Re = 1.0 to 5.0 × 10⁵, LLT wing polar at 16 m/s, XFLR5 Cp data |
+| `avl/` | AVL wing model `sd6060_wing.avl`; FT output goes in `avl/output/` |
+| `report/` | LaTeX report: `main.tex`, one file per chapter in `sections/`, `figures/`, and `supporting-data/` CSVs |
+| `DATA_PLAN.md` | What was measured, what is computed and which figure answers which report item |
+| `CONTRIBUTIONS.md` | Task allocation. Mirror it in `report/sections/contributions.tex`. |
+
+## Quick start (Windows)
+
+1. Install Python 3.11+ and Git.
+2. Clone the repository, then double-click `scripts\setup.cmd`. It creates `.venv`, installs numpy, pandas and matplotlib, and copies the config to `scripts\config\project.json`.
+3. Double-click `scripts\analyze.cmd` to process all runs. Output goes to `data\processed\analysis\` (`figures\` as PDF/PNG/SVG, `tables\` as CSV/LaTeX).
+
+On macOS or Linux, see [`scripts/README.md`](scripts/README.md). Check the code with `python -m unittest discover -s scripts/tests -v`.
+
+## Model and test conditions
+
+From the *AE2130-II manual* v1.6, Figure 3.2, and the 27 November measurements:
+
+| Quantity | Value | Note |
 |---|---:|---|
-| Airfoil | SD6060 | Identified in Figure 3.2(a–c). The coordinate file describes the normalized section shape. |
-| Chord, c | 0.160 m | Leading edge to trailing edge, labelled 160 mm in Figure 3.2(b–c). |
-| 2D model area | 0.064 m² | Figure 3.2(b) shows a 400 mm span. The rectangular area is 0.160 × 0.400. |
-| 3D half-span | 0.4169 m | Figure 3.2(c) labels 416.9 mm including the removable tip, with 400 mm up to the tip joint. |
-| 3D half-wing reference area | 0.066146 m² | Area specified directly in Figure 3.2(c). Extending the full chord across the entire half-span would give a rectangular approximation of 0.066704 m². |
-| Mirrored full span, b | 0.8338 m | 2 × 0.4169 m across the reflection plane. |
-| Mirrored reference area, S | 0.132292 m² | 2 × 0.066146 m² across the reflection plane. |
-| Full-wing aspect ratio, AR | 5.2552 ≈ 5.26 | b²/S = 0.8338² / 0.132292. |
-| Quarter-chord reference | 0.040 m | c/4 aft of the leading edge. The AVL model uses this reference. Confirm the balance moment reference before comparing moments. |
+| Airfoil | SD6060 | 49 surface pressure taps on the 2D model |
+| Chord, c | 0.160 m | |
+| 2D model span / area | 0.400 m / 0.064 m² | Spans the test section between end plates |
+| 3D half-span / area | 0.4169 m / 0.066146 m² | Reflection-plate half model including the tip |
+| Mirrored full wing, b / S | 0.8338 m / 0.132292 m² | Used for coefficients and AR |
+| Aspect ratio | 5.26 | b²/S |
+| Tunnel height | 0.6 m | For the 2D wall corrections |
+| Test speed / Reynolds number | ≈ 16 m/s / ≈ 1.7 × 10⁵ | ΔP_b ≈ 75–85 Pa |
 
-Use the mirrored full-wing geometry for the solver model and aspect ratio. Import the calibrated half-wing balance loads and their half-wing tare values directly. Python subtracts the tare, doubles the corrected 3D lift, drag and pitching moment, and normalizes them using the full-wing reference area. For an export already converted to full-wing loads, set `geometry.balance_load_basis` to `full_wing` in `scripts/config/project.json`. Also set the balance axes and moment reference point in the `balance` block of `scripts/config/project.json` (see `scripts/README.md`).
+`P_bar` in the raw exports is in **hPa**, although the header says Pa.
 
-## Data conventions
+## What is in the data
 
-- Use air properties and Reynolds numbers calculated from each run's measurements for the numerical comparisons.
-- Keep raw solver exports in `xflr5/` and `avl/output/`, convert with `python scripts/run.py import-polar` (see below).
-- Moments about c/4: XFLR5 CoG / reference x = 0.04 m, AVL `Xref` = 0.04 (already set).
-- Run solvers at exactly the α values measured in the tunnel.
-- Raw tunnel files go **unmodified** into `data/raw/3d/`.
-- Plots follow Appendix C of the manual (axis labels with units, same symbols as nomenclature).
+**2D test** (`raw_2D_data.txt`, 39 runs: increasing sweep from −4° to 15.5°, then decreasing sweep back to 5°):
+- P001–P049: surface taps. Tap coordinates come from the course workbook *SLT practical coordinates.xlsx*.
+- P050–P097: wake rake total pressures.
+- P098–P109: wake rake static pressures.
+- P110–P113: unused.
+- Lift and moment come from surface pressure integration. Drag comes from wake integration over the shared 43.5–175.5 mm probe coverage. Wall corrections follow Allen and Vincenti (NACA Report 782) and are applied to 2D only.
 
-## Ask the supervisor
-- Tunnel speed / ΔP_b setting
-- Balance moment reference point (x/c of the turntable centre) and whether forces are wind or body axes → `balance` block in `scripts/config/project.json`
-- Whether balance data is already corrected for the turntable
+**3D test** (`raw_3D_data.txt`, 31 runs: increasing sweep from −4° to 17°, then decreasing sweep to 12°):
+- Fy = lift, Fx = drag (wind axes, half-wing loads). Fz is unidentified, so **no 3D pitching moment** is reported.
+- The fan speed went from 585 to 610 rpm at α ≈ 16°, so the decreasing sweep has about 4 % higher Re.
+- Outputs: CL, CD, lift slope, τ, induced drag, and e from the drag polar.
 
-## Values calculated from the experiment
+`scripts/prepare_experimental_runs.py` regenerates the analysis CSVs from the raw exports plus the coordinate workbook. The published CSVs in `data/raw/3d/` can be used directly.
 
-- **Air properties and tunnel speed.** Convert temperature to kelvin with T = T°C + 273.15. Calculate density from ρ = p_atm/(R_air T) and dynamic viscosity μ from Sutherland's law. The course calibration gives q∞ = 0.211804 + 1.928442 ΔP_b + 1.879374 × 10⁻⁴ ΔP_b² with pressures in Pa. Then p∞ = p_t,∞ − q∞ and U∞ = √(2q∞/ρ).
-- **Reynolds number.** Re = ρ U∞ c/μ using the measured conditions and 0.160 m chord. The earlier 2.5 × 10⁵ value was a planning estimate.
-- **3D load coefficients.** Apply the documented tare and support corrections to calibrated wind-axis lift L, drag D, and pitching moment M about quarter-chord. Then C_L = L/(q∞S), C_D = D/(q∞S), and C_m = M/(q∞Sc), with consistent load and area conventions.
-- **Wing efficiency and induced drag.** Fit the linear pre-stall portions of the 2D and 3D lift curves to obtain slopes a₀ and a in rad⁻¹. Then τ = π AR (1/a − 1/a₀) − 1. With the course assumption δ = τ, estimate C_Di = C_L²(1+δ)/(π AR). The 2D wake rake supplies drag. The lift slope also needs the 2D lift data.
+## Numerical simulations
 
-See the [calculation notes](scripts/docs/calculations.md) for units, pressure conventions and data checks.
+- **2D:** XFLR5/XFOIL foil polars, Ncrit = 9, at the measured Re (1.7 × 10⁵), plus an α = 4° Cp distribution for the surface-pressure comparison.
+- **3D:** XFLR5 LLT at 16 m/s (in `numerical_polar.csv`). Optional cross-checks with VLM, a 3D panel method or AVL.
+- Moments about c/4: XFLR5 reference x = 0.04 m. AVL `Xref` = 0.04 is already set.
+- Run solvers at the measured α values. The pipeline only compares points with exactly the same α and Re within 5 %.
+- Convert solver output into `numerical_polar.csv`. Each call appends rows, so never import the same file twice:
+  ```
+  python scripts/run.py import-polar --file xflr5/polars/<file>.txt --solver XFLR5-LLT --model 3d --regime viscous --reynolds 1.7e5
+  python scripts/run.py import-polar --file avl/output/avl_ft.txt --format avl --solver AVL --model 3d --regime inviscid --reynolds 1.7e5
+  ```
+- AVL: `avl sd6060_wing` → `oper` → `a a 4` → `x` → `ft`. Save all FT dumps into one file in `avl/output/`.
 
-## Running AVL
-```
-cd avl
-avl sd6060_wing
-oper
-a a 4      (set alpha = 4 deg)
-x          (execute)
-ft         (total forces; save all FT dumps into one file, e.g. output/avl_ft.txt)
-```
+## Key formulas
 
-## Processing the experiment
+Details, units and sign conventions are in [`scripts/docs/calculations.md`](scripts/docs/calculations.md).
 
-Run `python scripts/run.py analyze` from the repository root. Figures and LaTeX tables are written to `data/processed/analysis/`. The report entry point is [`report/main.tex`](report/main.tex). Input templates are in [`data/templates/`](data/templates/). Use the same [`SD6060 coordinates`](airfoil/sd6060.dat) for XFLR5 and the existing [AVL model](avl/sd6060_wing.avl). See the [setup guide](scripts/README.md) for details.
+- ρ = p_atm/(R T), μ from Sutherland's law, q∞ = 0.211804 + 1.928442 ΔP_b + 1.879374 × 10⁻⁴ ΔP_b², U∞ = √(2q∞/ρ), Re = ρU∞c/μ
+- 2D: Cn = ∮Cp dx, Ca = −∮Cp dz, Cl = Cn cos α − Ca sin α. Wake drag comes from the momentum deficit plus the static-pressure term.
+- 3D: C_L = L/(q∞S), C_D = D/(q∞S), with half-wing loads doubled and the full-wing S.
+- Efficiency: a = a₀ / (1 + a₀(1+τ)/(πA)), so τ = πA(1/a − 1/a₀) − 1. With δ = τ, C_Di = C_L²(1+δ)/(πA). The common linear fit range is −2° to 6° on the increasing sweeps.
 
-## Converting solver output
-```
-python scripts/run.py import-polar --file xflr5/llt_polar.txt --solver XFLR5-LLT --model 3d --regime viscous --reynolds 2.3e5
-python scripts/run.py import-polar --file avl/output/avl_ft.txt --format avl --solver AVL --model 3d --regime inviscid --reynolds 2.3e5
-```
-Each call appends to `data/raw/3d/numerical_polar.csv`. Do not import the same file twice. See `DATA_PLAN.md` for what we collect and which figures come out.
+## Report
+
+- Edit the chapter files in `report/sections/`. `main.tex` only includes them.
+- Compile with `report\build.cmd` (needs pdflatex), or upload the `report/` folder to Overleaf with `main.tex` as the main file.
+- Put the Brightspace cover form beside `main.tex` as `frontpage.pdf`. Otherwise the cover uses `personal-details.tex`.
+- Fill in `sections/contributions.tex`. It is a compulsory appendix.
+- Figures used by LaTeX live in `report/figures/`. If you regenerate them, copy them from `data/processed/analysis/figures/`.
+
+## Open items (check with the supervisor)
+
+- 2D flow-visualisation and transition records
+- The definition of the tunnel-wall correction factors (σ, wake-blockage factor). `corrections.verified` is still `false` in the config.
+- The reference area used in the XFLR5 wing polar
+- What the 3D `Fz` channel is, and the balance moment reference point
+- Whether the 3D balance loads already include turntable or support corrections
+
+## Working with Git
+
+- Always `git pull` before you start working and before you push.
+- Commit small, focused changes with a clear message. Do not commit `scripts/config/project.json`, `.venv/` or `data/processed/`; `.gitignore` already excludes them.
+- For larger changes to the analysis code, use a branch and a pull request so the change can be reviewed.
+- Never edit the raw exports in `data/raw/acquisition/`.
