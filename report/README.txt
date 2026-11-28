@@ -1,7 +1,7 @@
 AE2130-II Low-speed wind tunnel test, group 6
 
-Open main.pdf for the current compiled report. The 39-page body includes
-references. The complete PDF has 46 pages.
+Open main.pdf for the current compiled report. The 40-page body includes
+references. The complete PDF has 47 pages.
 
 Compile main.tex from this directory using build.cmd (requires pdflatex).
 The project also compiles using Tectonic or the Codex LaTeX editor.
@@ -15,7 +15,9 @@ student details are blank. Fill in the contribution table in
 sections/contributions.tex.
 
 The supporting-data directory contains the run-level CSVs behind the
-results and tables. The rebuild script build_figures.py works from this
+results and tables. Run build_pressure_comparison.py with Matplotlib to
+rebuild the 0- and 10-degree pressure figure from the bundled CSVs.
+The rebuild script build_figures.py works from this
 report directory in the original course workspace and uses the existing
 processed analysis and lab photographs. The companion build_diagnostics.py
 adds measured-data diagnostics and needs the full pipeline outputs.

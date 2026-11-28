@@ -9,8 +9,6 @@ import math
 import re
 from pathlib import Path
 
-from .pipeline import SCHEMAS
-
 # Exact header names (case-sensitive: XFLR5 wing polars contain both 'CL' (lift) and 'Cl' (roll)).
 COLUMN_NAMES = {'alpha': ['alpha'], 'cl': ['CL'], 'cd': ['CD'], 'cdi': ['CDi'], 'cm_c4': ['Cm', 'CM']}
 
@@ -62,6 +60,8 @@ def parse_avl(path):
 
 def import_polar(source, fmt, solver, model, regime, reynolds, target, *, quarter_chord=True):
     """Append converted rows to target numerical_polar.csv (created with header if missing)."""
+    from .pipeline import SCHEMAS
+
     if model not in ('2d', '3d'):
         raise ValueError('model must be 2d or 3d')
     if not reynolds or not math.isfinite(reynolds) or reynolds <= 0:
@@ -111,15 +111,37 @@ def read_xflr5_cp_graph(path):
             raise ValueError(f'{path}: missing Reynolds number or angle in {label!r}')
         reynolds,alpha = map(float,condition.groups())
         points = [(float(row[i]),float(row[i+1])) for row in rows if row[i].strip() and row[i+1].strip()]
-        x_values = [x for x,_ in points]
-        edge = x_values.index(min(x_values))
-        if not (0<edge<len(points)-1 and x_values[edge]==0 and x_values[0]==x_values[-1]==1
-                and all(a>b for a,b in zip(x_values[:edge],x_values[1:edge+1]))
-                and all(a<b for a,b in zip(x_values[edge:-1],x_values[edge+1:]))):
-            raise ValueError(f'{path}: expected upper TE→LE and lower LE→TE ordering')
         regime = 'inviscid' if 'inviscid' in label.lower() else 'viscous'
-        for side, branch in [('upper',points[:edge+1]),('lower',points[edge:])]:
-            curves.extend(('XFLR5',regime,reynolds,alpha,side,x,cp) for x,cp in branch)
+        curves.extend(_xflr5_cp_rows(path, points, regime, reynolds, alpha))
     if not curves:
         raise ValueError(f'{path}: no chordwise Cp series')
     return curves
+
+
+def read_xflr5_cp_operating_point(path):
+    """Read the inviscid and viscous Cp columns from a converged OpPoint export."""
+    lines = Path(path).read_text(encoding='utf-8-sig').splitlines()
+    condition = re.search(r'Alpha\s*=\s*([+-]?[\d.]+)\s*,\s*Re\s*=\s*([\d.eE+-]+)', '\n'.join(lines))
+    if not condition:
+        raise ValueError(f'{path}: missing operating point angle or Reynolds number')
+    alpha, reynolds = map(float, condition.groups())
+    header = next((i for i, line in enumerate(lines) if line.split() == ['x', 'Cpi', 'Cpv', 'Qi', 'Qv']), None)
+    if header is None:
+        raise ValueError(f'{path}: missing operating point pressure columns')
+    points = [tuple(map(float, line.split()[:3])) for line in lines[header + 1:] if line.strip()]
+    return [
+        row
+        for index, regime in ((1, 'inviscid'), (2, 'viscous'))
+        for row in _xflr5_cp_rows(path, [(point[0], point[index]) for point in points], regime, reynolds, alpha)
+    ]
+
+
+def _xflr5_cp_rows(path, points, regime, reynolds, alpha):
+    x_values = [x for x, _ in points]
+    edge = x_values.index(min(x_values)) if x_values else 0
+    if not (0 < edge < len(points) - 1 and x_values[edge] == 0 and x_values[0] == x_values[-1] == 1
+            and all(a > b for a, b in zip(x_values[:edge], x_values[1:edge + 1]))
+            and all(a < b for a, b in zip(x_values[edge:-1], x_values[edge + 1:]))):
+        raise ValueError(f'{path}: expected upper TE→LE and lower LE→TE ordering')
+    for side, branch in [('upper', points[:edge + 1]), ('lower', points[edge:])]:
+        yield from (('XFLR5', regime, reynolds, alpha, side, x, cp) for x, cp in branch)

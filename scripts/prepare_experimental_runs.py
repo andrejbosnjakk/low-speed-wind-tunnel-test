@@ -9,7 +9,7 @@ from zipfile import ZipFile
 import numpy as np
 
 from prepare_tunnel_exports import read_export
-from windtunnel.importers import read_xflr5_cp_graph
+from windtunnel.importers import read_xflr5_cp_graph, read_xflr5_cp_operating_point
 from windtunnel.pipeline import SCHEMAS
 
 
@@ -79,8 +79,11 @@ def main():
     headers = {'runs': ['pressure_datum', 'time', 'reported_density_kg_m3'],
                'surface': ['channel'], 'wake': [], 'balance': ['unidentified_fz_n']}
     cp_graph = root/'xflr5/polars/Cp_Re0.213_alpha4_Graph.csv'
-    if cp_graph.is_file():
-        tables['numerical_cp'] = read_xflr5_cp_graph(cp_graph)
+    cp_rows = read_xflr5_cp_graph(cp_graph) if cp_graph.is_file() else []
+    for export in sorted((cp_graph.parent/'Wind_tunnel_test').glob('sd6060-Re170000-alpha*-opp.txt')):
+        cp_rows.extend(read_xflr5_cp_operating_point(export))
+    if cp_rows:
+        tables['numerical_cp'] = cp_rows
         headers['numerical_cp'] = []
     config_path = root/'scripts/config/project.json'
     paths = [*(raw/f'{name}.csv' for name in tables), config_path]
@@ -96,7 +99,7 @@ def main():
         'Wake drag integrates only the shared 43.5–175.5 mm probe coverage. Inspect the edge checks before interpreting it.',
         'The common pre-stall fit uses the increasing sweeps from -2 to 6 degrees.',
     ]
-    if 'numerical_cp' in tables:
+    if cp_graph.is_file():
         config['experimental_notes'].append('The 4-degree XFLR5 Cp comparison uses Re 170,000 from the export header.')
     raw.mkdir(parents=True,exist_ok=True)
     for name, rows in tables.items():

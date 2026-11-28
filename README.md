@@ -63,7 +63,7 @@ From the *AE2130-II manual* v1.6, Figure 3.2, and the 27 November measurements:
 
 ## Numerical simulations
 
-- **2D:** XFLR5/XFOIL foil polars, Ncrit = 9, at the measured Re (1.7 × 10⁵), plus an α = 4° Cp distribution for the surface-pressure comparison.
+- **2D:** XFLR5/XFOIL foil polars, Ncrit = 9, at Re = 1.7 × 10⁵, plus paired viscous and inviscid Cp distributions at α = 0°, 4°, and 10° for the surface-pressure comparison.
 - **3D:** XFLR5 LLT at 16 m/s (in `numerical_polar.csv`). Optional cross-checks with VLM, a 3D panel method or AVL.
 - Moments about c/4: XFLR5 reference x = 0.04 m. AVL `Xref` = 0.04 is already set.
 - Run solvers at the measured α values. The pipeline only compares points with exactly the same α and Re within 5 %.

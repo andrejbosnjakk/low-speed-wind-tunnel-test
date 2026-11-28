@@ -48,7 +48,7 @@ wing = coef.query("method == 'balance'")
 press = read("pressure_coefficients").merge(ref[["run_id","sweep"]],on="run_id")
 polars = read("numerical_polars")
 wake = read("wake_drag")
-cp_solver = read("numerical_cp")
+cp_solver = read("numerical_cp").query("alpha_deg == 4")
 samples = [("2d_03",0,navy),("2d_08",10,green),("2d_12",14,purple),("2d_16",15,rust)]
 
 fig, axs = sub(2,1,size=(7.0,4.7))

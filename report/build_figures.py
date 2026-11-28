@@ -8,6 +8,8 @@ import numpy as np
 import pandas as pd
 from PIL import Image
 
+from build_pressure_comparison import build_pressure_figure
+
 report = Path(__file__).resolve().parent
 repo = report.parent
 analysis = repo / "data/processed/analysis"
@@ -57,7 +59,7 @@ section = loads.query("method == 'surface_wake'")
 wake = pd.read_csv(tables / "wake_drag.csv")
 cp = pd.read_csv(tables / "pressure_coefficients.csv")
 polar = pd.read_csv(raw / "numerical_polar.csv").query("model == '2d'")
-numcp = pd.read_csv(raw / "numerical_cp.csv")
+numcp = pd.read_csv(raw / "numerical_cp.csv").query("alpha_deg == 4")
 
 fig, ax = plt.subplots(figsize=(6.8,3.5),layout="constrained")
 for color, run, angle, marker in zip(colors,runs,angles,["o","s","^","D","v"]):
@@ -145,6 +147,7 @@ setup(ax,"$x/c$","$C_p$")
 ax.invert_yaxis()
 ax.legend(ncol=2)
 save(fig,"cp-solver")
+build_pressure_figure()
 
 fig, axs = plt.subplots(1,3,figsize=(8,2.0),layout="constrained")
 x=np.linspace(0,1,160)

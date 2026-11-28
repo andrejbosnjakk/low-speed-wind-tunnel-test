@@ -3,7 +3,7 @@ The viscous section polar gives a lift slope of \(6.077\,\mathrm{rad^{-1}}\) ove
 
 \reportfigure{section-comparison}{.99}{Section coefficients from the experiment (mean \(Re=1.65\times10^5\)) and viscous XFOIL at \(Re=170{,}000\), \(M=0.05\), and \(N_{\rm crit}=9\). Measured drag is wake-derived and moment is pressure-derived.}{fig:section-comparison}
 
-At \(4^\circ\), both computed pressure distributions reproduce the general suction and recovery pattern (Fig.~\ref{fig:cp-solver}). The sampled upper-surface minima are \(C_p=-1.255\) for the viscous solution and \(-1.319\) for the inviscid result, compared with \(-0.907\) at the measured tap positions. The numerical distributions are more densely sampled, so the peak difference includes resolution effects. The supplied numerical distribution is at \(4^\circ\). The near-stall comparison is limited to the integrated polar.
+At \(4^\circ\), both computed pressure distributions reproduce the general suction and recovery pattern (Fig.~\ref{fig:cp-solver}). The sampled upper-surface minima are \(C_p=-1.255\) for the viscous solution and \(-1.319\) for the inviscid result, compared with \(-0.907\) at the measured tap positions. The numerical distributions are more densely sampled, so the peak difference includes resolution effects.
 
 \reportfigure{cp-solver}{.83}{Upper and lower \(C_p\) at \(4^\circ\). The measured run has \(Re=166{,}994\). Both calculated curves have \(Re=170{,}000\).}{fig:cp-solver}
 
@@ -57,7 +57,11 @@ The negative upper-surface means indicate stronger solver suction on average at 
 \reportfigure{diagnostic-cp-residual}{.94}{Predicted minus measured section pressure at the actual tap coordinates at \(4^\circ\). Piecewise-linear interpolation is carried out within each solver trace.}{fig:cp-residual}
 
 \subsection{Pressure comparison at additional incidences}
-% Add the matched XFOIL and measured pressure distributions once available.
+Figure~\ref{fig:cp-additional-incidences} compares the measured and computed pressure distributions. At \(0^\circ\), the measured upper-surface suction minimum is \(C_p=-0.490\) near \(x/c=0.20\). Evaluated on the tap grid, the viscous and inviscid minima are \(-0.537\) and \(-0.482\), respectively. Viscosity reduces the upper-surface RMS discrepancy from \(0.101\) to \(0.091\), while the inviscid curve is closer on the lower surface (RMS \(0.095\) versus \(0.127\)).
+
+At \(10^\circ\), the suction peak moves to the nose and pressure recovers steeply over the forward chord. At the upper leading-edge tap, \(C_p=-4.60\) measured, \(-5.60\) viscous and \(-9.22\) inviscid. Including viscosity reduces the tapwise RMS discrepancy from \(1.300\) to \(0.460\) on the upper surface and from \(0.968\) to \(0.215\) on the lower surface. These unweighted values include the leading-edge readings, where the largest discrepancies occur. The viscous calculation captures the change in the pressure distribution with incidence more closely at \(10^\circ\).
+
+\reportfigure{cp-additional-incidences}{.98}{Section pressure at \(0^\circ\) and \(10^\circ\) on the increasing sweep. The respective measured Reynolds numbers are \(166{,}982\) and \(165{,}960\). The solver inputs are \(Re=170{,}000\), \(M=0.05\), and \(N_{\rm crit}=9\) for the viscous solution. The panels use different \(C_p\) scales.}{fig:cp-additional-incidences}
 
 \subsection{Predicted transition and pressure-drag growth}
 The corrected viscous section polar also supplies the solver's upper and lower transition coordinates. Figure~\ref{fig:section-transition} and Table~\ref{tab:transition-prediction} report them as modeled quantities. The solver input specifies a trip position at \(x/c=1.000\) on both sides. In this output a reported upper or lower transition coordinate of \(1.000\) gives no upstream transition location. The number describes the end of the modeled chord, so it should not be read as experimental evidence of a transition event at a physical tap.
