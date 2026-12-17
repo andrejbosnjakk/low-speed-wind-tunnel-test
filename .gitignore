@@ -27,3 +27,8 @@ data/raw/3d/*.csv
 !data/raw/3d/numerical_cp.csv
 !data/raw/3d/numerical_polar.csv
 /Measurment images/
+
+# Generated figures
+plots/figures/
+plots/spanwise_cl/*.png
+centre-of-pressure.pdf

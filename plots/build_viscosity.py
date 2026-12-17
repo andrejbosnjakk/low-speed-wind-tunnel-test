@@ -1,4 +1,4 @@
-"""Run python report/build_viscosity.py to reproduce Section 5.2.
+"""Run python plots/build_viscosity.py to reproduce Section 5.2.
 
 2D pressure uses measured taps and XFOIL at Re=170000. The 3D VLM2
 exports use the rectangular XFLR5 reference area. Convert coefficients

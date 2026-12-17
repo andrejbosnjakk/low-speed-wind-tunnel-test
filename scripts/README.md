@@ -1,6 +1,6 @@
 # AE2130-II analysis tools
 
-The Python analysis writes figures and tables to `data/processed/analysis/`. Open [`report/main.tex`](../report/main.tex) to work on the report, or run `report/build.cmd` on Windows to compile it with a local LaTeX installation. The CSV templates are in `data/templates/`.
+The Python analysis writes figures and tables to `data/processed/analysis/`. The result figures are produced by the scripts in [`plots/`](../plots/). The CSV templates are in `data/templates/`.
 
 On Windows, run `scripts/setup.cmd` once, then run `scripts/analyze.cmd` after the inputs are ready. On macOS or Linux, run these commands from the repository root with Python 3.11 or later:
 

@@ -1,6 +1,6 @@
 """Build the three LLT comparison PDFs for Group 6, Section 4.2.
 
-Run python report/build_llt_figures.py from the repository root.
+Run python plots/build_llt_figures.py from the repository root.
 The processed LLT polar already uses the experimental reference area.
 The tunnel induced drag is a provisional estimate using delta = tau,
 not a separate force-balance measurement.

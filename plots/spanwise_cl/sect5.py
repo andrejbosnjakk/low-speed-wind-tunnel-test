@@ -21,7 +21,7 @@ for folder in search_dirs:
 
 if not found_files:
     raise FileNotFoundError(
-        "No 'MainWing*.txt' files found in sect5.1, repo root, current folder, or Downloads."
+        "No 'MainWing*.txt' files found in plots/spanwise_cl, repo root, current folder, or Downloads."
     )
 
 

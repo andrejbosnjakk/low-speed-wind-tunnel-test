@@ -3,7 +3,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 
 #to work with the 2d coeff
-data=pd.read_csv("report/supporting-data/aerodynamic_coefficients.csv")
+data=pd.read_csv("plots/supporting-data/aerodynamic_coefficients.csv")
 data=data[(data.model=="2d") & (data.method=="surface_wake")]
 
 #keep only alpha>0 and |Cn|>=0.1 so the code doesnt fail
